@@ -628,7 +628,8 @@
 						</nav>
 					</div>
 					<div style="font-size:11px;color:#64748b;padding:10px;">
-						100% Free • Elementor Native<br/>Stripe & PayPal REST Direct
+						100% Free • Elementor Native<br/>Stripe & PayPal REST Direct<br/>
+						By <a href="https://laraibshahzad.com" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:none;">Laraib Shahzad (laraibshahzad.com)</a>
 					</div>
 				</aside>
 				<main class="cf-admin-main">

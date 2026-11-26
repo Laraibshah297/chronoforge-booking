@@ -531,7 +531,8 @@
 								` : ''}
 							</div>
 							<div style="font-size:11px;color:var(--cf-text-muted);margin-top:20px;">
-								🔒 Instant confirmation • RFC 5545 Calendar Sync • Self-Service Rescheduling
+								🔒 Instant confirmation • RFC 5545 Calendar Sync • Self-Service Rescheduling<br/>
+								Crafted by <a href="https://laraibshahzad.com" target="_blank" rel="noopener" style="color:var(--cf-accent-brand);text-decoration:none;font-weight:600;">Laraib Shahzad (laraibshahzad.com)</a>
 							</div>
 						</aside>
 					` : ''}

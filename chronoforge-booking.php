@@ -7,6 +7,7 @@
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Laraib Shahzad
+ * Author URI:        https://laraibshahzad.com
  * License:           GPL-2.0-or-later
  * Text Domain:       chronoforge-booking
  */

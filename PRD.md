@@ -2,6 +2,7 @@
 
 **Product Name:** ChronoForge Booking (`chronoforge-booking`)  
 **Version:** 1.0.0  
+**Author:** Laraib Shahzad ([laraibshahzad.com](https://laraibshahzad.com))  
 **Target Budget:** \$0 (100% Free, Self-Hosted, Zero Paid Dependencies or SaaS Taxes)  
 **Category:** Enterprise Appointment, Event & Service Scheduling WordPress Plugin  
 **Benchmarked Competitors Outclassed:** Amelia Pro/Elite, Calendly Teams, Bookly Pro, LatePoint, Simply Schedule Appointments  

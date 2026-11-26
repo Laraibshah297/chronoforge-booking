@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>ChronoForge Booking — Enterprise WordPress Booking Plugin by Laraib Shahzad (laraibshahzad.com)</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+	<link rel="stylesheet" href="./assets/css/cf-public.css" />
+	<link rel="stylesheet" href="./assets/css/cf-admin.css" />
+	<style>
+		body {
+			margin: 0;
+			background: #f8fafc;
+			color: #0f172a;
+			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+			-webkit-font-smoothing: antialiased;
+		}
+		.showcase-nav {
+			background: #0b0f19;
+			color: #ffffff;
+			border-bottom: 1px solid #1e293b;
+			padding: 14px 24px;
+			position: sticky;
+			top: 0;
+			z-index: 100;
+		}
+		.showcase-nav-inner {
+			max-width: 1240px;
+			margin: 0 auto;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			flex-wrap: wrap;
+		}
+		.showcase-brand {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+		.showcase-brand-badge {
+			background: #2563eb;
+			color: #ffffff;
+			font-weight: 700;
+			font-size: 13px;
+			padding: 5px 10px;
+			border-radius: 7px;
+		}
+		.showcase-brand-title {
+			font-weight: 700;
+			font-size: 16px;
+			letter-spacing: -0.02em;
+		}
+		.showcase-author-link {
+			font-size: 12px;
+			color: #93c5fd;
+			text-decoration: none;
+			border: 1px solid rgba(147, 197, 253, 0.3);
+			padding: 3px 10px;
+			border-radius: 999px;
+		}
+		.showcase-author-link:hover {
+			background: rgba(147, 197, 253, 0.12);
+		}
+		.showcase-switcher {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.showcase-tab {
+			padding: 7px 13px;
+			border-radius: 8px;
+			border: 1px solid #1e293b;
+			background: #111827;
+			color: #cbd5e1;
+			font-size: 12px;
+			font-weight: 600;
+			cursor: pointer;
+			transition: all 0.14s ease;
+		}
+		.showcase-tab:hover {
+			color: #ffffff;
+			border-color: #334155;
+		}
+		.showcase-tab.is-active {
+			background: #2563eb;
+			border-color: #2563eb;
+			color: #ffffff;
+		}
+		.showcase-hero {
+			max-width: 1240px;
+			margin: 28px auto 12px auto;
+			padding: 0 24px;
+			display: flex;
+			align-items: flex-end;
+			justify-content: space-between;
+			gap: 20px;
+			flex-wrap: wrap;
+		}
+		.showcase-hero h1 {
+			margin: 0 0 6px 0;
+			font-size: 26px;
+			font-weight: 700;
+			letter-spacing: -0.03em;
+		}
+		.showcase-hero p {
+			margin: 0;
+			font-size: 14px;
+			color: #475569;
+		}
+		.showcase-stage {
+			max-width: 1240px;
+			margin: 0 auto 60px auto;
+			padding: 0 24px;
+		}
+		.showcase-pane {
+			display: none;
+		}
+		.showcase-pane.is-active {
+			display: block;
+		}
+		.showcase-footer {
+			border-top: 1px solid #e2e8f0;
+			background: #ffffff;
+			padding: 24px;
+			text-align: center;
+			font-size: 13px;
+			color: #475569;
+		}
+		.showcase-footer a {
+			color: #2563eb;
+			font-weight: 600;
+			text-decoration: none;
+		}
+	</style>
+</head>
+<body>
+	<header class="showcase-nav">
+		<div class="showcase-nav-inner">
+			<div class="showcase-brand">
+				<span class="showcase-brand-badge">⚡ ChronoForge v1.0</span>
+				<span class="showcase-brand-title">WordPress Booking & Elementor Plugin</span>
+				<a href="https://laraibshahzad.com" target="_blank" rel="noopener" class="showcase-author-link">
+					Author: Laraib Shahzad (laraibshahzad.com) ↗
+				</a>
+			</div>
+			<div class="showcase-switcher">
+				<button type="button" class="showcase-tab is-active" data-pane="pane-wizard">1. Booking Wizard</button>
+				<button type="button" class="showcase-tab" data-pane="pane-catalog">2. Service Catalog</button>
+				<button type="button" class="showcase-tab" data-pane="pane-events">3. Events Calendar</button>
+				<button type="button" class="showcase-tab" data-pane="pane-portal">4. Customer Portal</button>
+				<button type="button" class="showcase-tab" data-pane="pane-staff">5. Staff Portal</button>
+				<button type="button" class="showcase-tab" data-pane="pane-admin">6. WP-Admin Command Center</button>
+			</div>
+		</div>
+	</header>
+
+	<section class="showcase-hero">
+		<div>
+			<h1>ChronoForge Booking — Live Interactive Showcase</h1>
+			<p>Outclasses Amelia Elite & Calendly • Elementor Native • Direct Stripe & PayPal REST Checkout • Crafted by <a href="https://laraibshahzad.com" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;text-decoration:none;">Laraib Shahzad (laraibshahzad.com)</a></p>
+		</div>
+		<div style="display:flex;gap:10px;align-items:center;">
+			<a href="https://github.com/Laraibshah297/chronoforge-booking" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">⭐ View GitHub Repo</a>
+			<a href="https://laraibshahzad.com" target="_blank" rel="noopener" class="cf-btn cf-btn-primary">🌐 Visit Laraibshahzad.com</a>
+		</div>
+	</section>
+
+	<main class="showcase-stage">
+		<!-- 1. Split-Pane Step-by-Step Booking Wizard -->
+		<div id="pane-wizard" class="showcase-pane is-active">
+			<div class="cf-root cf-wizard-mount" data-cf-view="wizard" data-cf-sidebar="yes" data-cf-title="Schedule Your Appointment"></div>
+		</div>
+
+		<!-- 2. Filterable Service Catalog Grid -->
+		<div id="pane-catalog" class="showcase-pane">
+			<div class="cf-root cf-catalog-mount" data-cf-view="catalog" data-cf-columns="3" data-cf-search="yes"></div>
+		</div>
+
+		<!-- 3. Events & Workshops Ticket Calendar -->
+		<div id="pane-events" class="showcase-pane">
+			<div class="cf-root cf-events-mount" data-cf-view="events" data-cf-limit="6"></div>
+		</div>
+
+		<!-- 4. Customer Self-Service Reschedule/Cancel Portal -->
+		<div id="pane-portal" class="showcase-pane">
+			<div class="cf-root cf-portal-mount" data-cf-view="customer_portal"></div>
+		</div>
+
+		<!-- 5. Staff Daily Schedule & Check-In Portal -->
+		<div id="pane-staff" class="showcase-pane">
+			<div class="cf-root cf-staff-mount" data-cf-view="staff_portal"></div>
+		</div>
+
+		<!-- 6. Full Back-Office WP-Admin Command Center SPA -->
+		<div id="pane-admin" class="showcase-pane">
+			<div class="cf-admin-wrap" style="margin:24px 0;">
+				<div id="chronoforge-admin-app" data-initial-tab="dashboard"></div>
+			</div>
+		</div>
+	</main>
+
+	<footer class="showcase-footer">
+		<strong>ChronoForge Booking for WordPress</strong> • Designed & Engineered by <a href="https://laraibshahzad.com" target="_blank" rel="noopener">Laraib Shahzad (laraibshahzad.com)</a> • <a href="https://github.com/Laraibshah297/chronoforge-booking" target="_blank" rel="noopener">GitHub Repository</a>
+	</footer>
+
+	<script src="./assets/js/cf-demo-mock.js"></script>
+	<script src="./assets/js/cf-public.js"></script>
+	<script src="./assets/js/cf-admin.js"></script>
+	<script>
+		document.querySelectorAll('.showcase-tab').forEach(function (tab) {
+			tab.addEventListener('click', function () {
+				document.querySelectorAll('.showcase-tab').forEach(function (t) { t.classList.remove('is-active'); });
+				document.querySelectorAll('.showcase-pane').forEach(function (p) { p.classList.remove('is-active'); });
+				tab.classList.add('is-active');
+				var target = document.getElementById(tab.getAttribute('data-pane'));
+				if (target) target.classList.add('is-active');
+			});
+		});
+	</script>
+</body>
+</html>

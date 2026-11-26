@@ -2,7 +2,10 @@
 
 > **Outclassing Amelia Elite & Calendly Teams — 100% Free, Self-Hosted, Elementor-Native, with Direct Stripe & PayPal Checkout.**
 
-**ChronoForge Booking** (`chronoforge-booking`) is a full-featured, production-ready WordPress booking and scheduling plugin engineered with a **Cal.com / Linear / Stripe Checkout** design aesthetic. It provides multi-step service booking, service catalog grids, multi-day event ticketing, employee shift scheduling, service extras, deposits, coupon codes, smart waitlists, customer/staff self-service portals, native Elementor widgets, and direct Stripe & PayPal REST API payments—at **$0 cost** with zero middleman fees.
+**ChronoForge Booking** (`chronoforge-booking`) is a full-featured, production-ready WordPress booking and scheduling plugin created by **Laraib Shahzad** ([laraibshahzad.com](https://laraibshahzad.com)) and engineered with a **Cal.com / Linear / Stripe Checkout** design aesthetic. It provides multi-step service booking, service catalog grids, multi-day event ticketing, employee shift scheduling, service extras, deposits, coupon codes, smart waitlists, customer/staff self-service portals, native Elementor widgets, and direct Stripe & PayPal REST API payments—at **$0 cost** with zero middleman fees.
+
+**Author:** Laraib Shahzad  
+**Website:** [https://laraibshahzad.com](https://laraibshahzad.com)
 
 ---
 
