@@ -1,0 +1,283 @@
+<?php
+/**
+ * ChronoForge Real-Time Slot & Capacity Availability Engine
+ *
+ * Computes available appointment slots across employee shift windows, breaks,
+ * buffer times (before/after), service extras duration, and active group capacity.
+ *
+ * @package ChronoForge_Booking
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CF_Availability {
+
+	/**
+	 * Calculate available slots for a service on a given YYYY-MM-DD date
+	 *
+	 * @param int   $service_id  Service ID.
+	 * @param string $date       Date string in YYYY-MM-DD format.
+	 * @param int   $employee_id Optional employee ID (0 = any available staff).
+	 * @param array $extras      Array of selected extra objects or IDs.
+	 * @param int   $persons     Requested number of seats/persons.
+	 * @return array
+	 */
+	public static function get_available_slots( $service_id, $date, $employee_id = 0, $extras = array(), $persons = 1 ) {
+		global $wpdb;
+
+		$service_id  = absint( $service_id );
+		$employee_id = absint( $employee_id );
+		$persons     = max( 1, absint( $persons ) );
+
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+			return array(
+				'date'           => $date,
+				'total_duration' => 60,
+				'slots'          => array(),
+			);
+		}
+
+		// Do not return slots for past dates
+		$today = current_time( 'Y-m-d' );
+		if ( $date < $today ) {
+			return array(
+				'date'           => $date,
+				'total_duration' => 60,
+				'slots'          => array(),
+			);
+		}
+
+		$t_services = CF_DB::table( 'services' );
+		$service    = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$t_services} WHERE id = %d AND status = 'active'", $service_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+
+		if ( ! $service ) {
+			return array(
+				'date'           => $date,
+				'total_duration' => 60,
+				'slots'          => array(),
+			);
+		}
+
+		// Calculate extra duration from selected service extras
+		$extra_duration = 0;
+		if ( ! empty( $extras ) && is_array( $extras ) ) {
+			$t_extras = CF_DB::table( 'service_extras' );
+			foreach ( $extras as $ext_item ) {
+				$ext_id  = is_array( $ext_item ) ? absint( $ext_item['id'] ?? 0 ) : absint( $ext_item );
+				$ext_qty = is_array( $ext_item ) ? max( 1, absint( $ext_item['quantity'] ?? 1 ) ) : 1;
+				if ( $ext_id > 0 ) {
+					$dur = (int) $wpdb->get_var(
+						$wpdb->prepare( "SELECT duration FROM {$t_extras} WHERE id = %d AND service_id = %d", $ext_id, $service_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					);
+					$extra_duration += ( $dur * $ext_qty );
+				}
+			}
+		}
+
+		$total_duration = max( 15, (int) $service['duration'] + $extra_duration );
+		$buffer_before  = max( 0, (int) $service['buffer_before'] );
+		$buffer_after   = max( 0, (int) $service['buffer_after'] );
+		$slot_step      = max( 15, (int) $service['slot_step'] );
+		$max_capacity   = max( 1, (int) $service['max_capacity'] );
+
+		// Determine eligible employees for this service
+		$t_employees = CF_DB::table( 'employees' );
+		$t_emp_srv   = CF_DB::table( 'employee_services' );
+
+		if ( $employee_id > 0 ) {
+			$employees = $wpdb->get_results(
+				$wpdb->prepare( "SELECT * FROM {$t_employees} WHERE id = %d AND status = 'active'", $employee_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+		} else {
+			$employees = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT e.* FROM {$t_employees} e
+					INNER JOIN {$t_emp_srv} es ON e.id = es.employee_id
+					WHERE es.service_id = %d AND e.status = 'active'
+					ORDER BY e.id ASC",
+					$service_id
+				), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+			// Fallback to all active employees if junction mapping wasn't explicitly set for a newly created service
+			if ( empty( $employees ) ) {
+				$employees = $wpdb->get_results( "SELECT * FROM {$t_employees} WHERE status = 'active' ORDER BY id ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+		}
+
+		if ( empty( $employees ) ) {
+			return array(
+				'date'           => $date,
+				'total_duration' => $total_duration,
+				'slots'          => array(),
+			);
+		}
+
+		$day_of_week    = (int) gmdate( 'N', strtotime( $date ) ); // 1 (Mon) .. 7 (Sun)
+		$t_schedules    = CF_DB::table( 'employee_schedules' );
+		$t_appointments = CF_DB::table( 'appointments' );
+
+		$now_minutes = ( $date === $today ) ? ( (int) current_time( 'G' ) * 60 + (int) current_time( 'i' ) + 30 ) : 0;
+
+		$merged_slots = array();
+
+		foreach ( $employees as $emp ) {
+			$emp_id   = (int) $emp['id'];
+			$emp_name = trim( $emp['first_name'] . ' ' . $emp['last_name'] );
+
+			$schedule = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT * FROM {$t_schedules} WHERE employee_id = %d AND day_of_week = %d",
+					$emp_id,
+					$day_of_week
+				), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+
+			if ( ! $schedule || empty( $schedule['is_working'] ) ) {
+				continue;
+			}
+
+			$shift_start = self::time_to_minutes( $schedule['start_time'] );
+			$shift_end   = self::time_to_minutes( $schedule['end_time'] );
+			$break_start = ! empty( $schedule['break_start'] ) ? self::time_to_minutes( $schedule['break_start'] ) : -1;
+			$break_end   = ! empty( $schedule['break_end'] ) ? self::time_to_minutes( $schedule['break_end'] ) : -1;
+
+			// Load existing active appointments for this employee on this date
+			$booked_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT service_id, start_time, end_time, persons
+					FROM {$t_appointments}
+					WHERE employee_id = %d
+					  AND booking_date = %s
+					  AND status IN ('confirmed', 'pending', 'approved')",
+					$emp_id,
+					$date
+				), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+
+			for ( $cursor = $shift_start; $cursor + $total_duration <= $shift_end; $cursor += $slot_step ) {
+				if ( $date === $today && $cursor < $now_minutes ) {
+					continue;
+				}
+
+				$candidate_start        = $cursor;
+				$candidate_end          = $cursor + $total_duration;
+				$candidate_window_start = $candidate_start - $buffer_before;
+				$candidate_window_end   = $candidate_end + $buffer_after;
+
+				// Check break window overlap
+				if ( $break_start >= 0 && $break_end > $break_start ) {
+					if ( $candidate_start < $break_end && $candidate_end > $break_start ) {
+						continue;
+					}
+				}
+
+				// Check existing appointments overlap & capacity
+				$has_conflict    = false;
+				$remaining_spots = $max_capacity;
+
+				foreach ( $booked_rows as $booked ) {
+					$b_start = self::time_to_minutes( $booked['start_time'] );
+					$b_end   = self::time_to_minutes( $booked['end_time'] );
+
+					if ( $candidate_window_start < $b_end && $candidate_window_end > $b_start ) {
+						// If it's the exact same service & start time and group capacity allows more guests
+						if ( (int) $booked['service_id'] === $service_id && $b_start === $candidate_start ) {
+							$remaining_spots -= (int) $booked['persons'];
+							if ( $remaining_spots < $persons ) {
+								$has_conflict = true;
+								break;
+							}
+						} else {
+							$has_conflict = true;
+							break;
+						}
+					}
+				}
+
+				if ( $has_conflict || $remaining_spots < $persons ) {
+					continue;
+				}
+
+				$time_key = self::minutes_to_time( $candidate_start );
+				if ( ! isset( $merged_slots[ $time_key ] ) ) {
+					$period = 'morning';
+					if ( $candidate_start >= 720 && $candidate_start < 1020 ) {
+						$period = 'afternoon';
+					} elseif ( $candidate_start >= 1020 ) {
+						$period = 'evening';
+					}
+
+					$merged_slots[ $time_key ] = array(
+						'time'            => $time_key,
+						'label'           => self::minutes_to_label( $candidate_start ),
+						'end_time'        => self::minutes_to_time( $candidate_end ),
+						'period'          => $period,
+						'employee_id'     => $emp_id,
+						'employee_name'   => $emp_name,
+						'available_spots' => $remaining_spots,
+					);
+				}
+			}
+		}
+
+		ksort( $merged_slots );
+
+		return array(
+			'date'           => $date,
+			'service_id'     => $service_id,
+			'total_duration' => $total_duration,
+			'slots'          => array_values( $merged_slots ),
+		);
+	}
+
+	/**
+	 * Convert HH:MM(:SS) string to minutes since midnight
+	 *
+	 * @param string $time_str Time string.
+	 * @return int
+	 */
+	public static function time_to_minutes( $time_str ) {
+		$parts = explode( ':', (string) $time_str );
+		$h     = isset( $parts[0] ) ? (int) $parts[0] : 0;
+		$m     = isset( $parts[1] ) ? (int) $parts[1] : 0;
+		return ( $h * 60 ) + $m;
+	}
+
+	/**
+	 * Convert minutes since midnight to 24h HH:MM
+	 *
+	 * @param int $minutes Minutes since midnight.
+	 * @return string
+	 */
+	public static function minutes_to_time( $minutes ) {
+		$h = floor( $minutes / 60 );
+		$m = $minutes % 60;
+		return sprintf( '%02d:%02d', $h, $m );
+	}
+
+	/**
+	 * Convert minutes since midnight to 12h AM/PM label
+	 *
+	 * @param int $minutes Minutes since midnight.
+	 * @return string
+	 */
+	public static function minutes_to_label( $minutes ) {
+		$h      = (int) floor( $minutes / 60 );
+		$m      = (int) ( $minutes % 60 );
+		$suffix = ( $h >= 12 ) ? 'PM' : 'AM';
+		$h12    = $h % 12;
+		if ( 0 === $h12 ) {
+			$h12 = 12;
+		}
+		return sprintf( '%02d:%02d %s', $h12, $m, $suffix );
+	}
+}

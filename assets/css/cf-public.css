@@ -1,0 +1,605 @@
+/**
+ * ChronoForge Booking — Public Front-End Design System (cf-public.css)
+ * Aesthetic: Swiss Precision Meets Tactile Calm (Cal.com / Linear / Stripe Checkout inspired)
+ * Zero AI-slop gradients. Crisp 1px borders, tabular numerals, Elementor CSS token bindings.
+ */
+
+.cf-root {
+	--cf-bg-surface: #ffffff;
+	--cf-bg-subtle: #f8fafc;
+	--cf-bg-muted: #f1f5f9;
+	--cf-border: #e2e8f0;
+	--cf-border-strong: #cbd5e1;
+	--cf-text-primary: #0f172a;
+	--cf-text-secondary: #475569;
+	--cf-text-muted: #94a3b8;
+	--cf-accent: #0f172a;
+	--cf-accent-brand: #2563eb;
+	--cf-accent-soft: #eff6ff;
+	--cf-success: #10b981;
+	--cf-success-soft: #ecfdf5;
+	--cf-warning: #f59e0b;
+	--cf-warning-soft: #fffbeb;
+	--cf-danger: #ef4444;
+	--cf-danger-soft: #fef2f2;
+	--cf-radius: 12px;
+	--cf-radius-sm: 8px;
+	--cf-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.04);
+	font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	color: var(--cf-text-primary);
+	box-sizing: border-box;
+	line-height: 1.5;
+	max-width: 1040px;
+	margin: 24px auto;
+}
+
+.cf-root *,
+.cf-root *::before,
+.cf-root *::after {
+	box-sizing: border-box;
+}
+
+/* Split-Pane Booking Wizard Shell */
+.cf-wizard-shell {
+	display: grid;
+	grid-template-columns: 1fr 320px;
+	background: var(--cf-bg-surface);
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius);
+	box-shadow: var(--cf-shadow);
+	overflow: hidden;
+}
+
+.cf-wizard-shell.cf-no-sidebar {
+	grid-template-columns: 1fr;
+}
+
+/* Step Progress Bar */
+.cf-step-header {
+	padding: 20px 28px;
+	border-bottom: 1px solid var(--cf-border);
+	background: var(--cf-bg-surface);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.cf-step-header-title {
+	font-size: 18px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	margin: 0;
+	color: var(--cf-text-primary);
+}
+
+.cf-steps-nav {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.cf-step-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--cf-text-muted);
+	background: var(--cf-bg-subtle);
+	border: 1px solid var(--cf-border);
+	transition: all 0.15s ease;
+}
+
+.cf-step-pill.is-active {
+	color: var(--cf-accent-brand);
+	background: var(--cf-accent-soft);
+	border-color: var(--cf-accent-brand);
+}
+
+.cf-step-pill.is-done {
+	color: var(--cf-text-primary);
+	background: var(--cf-bg-surface);
+	border-color: var(--cf-border-strong);
+}
+
+.cf-step-num {
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	background: rgba(15, 23, 42, 0.06);
+}
+
+.cf-step-pill.is-active .cf-step-num {
+	background: var(--cf-accent-brand);
+	color: #ffffff;
+}
+
+/* Main Wizard Body & Sticky Summary Sidebar */
+.cf-wizard-main {
+	display: flex;
+	flex-direction: column;
+	min-height: 500px;
+}
+
+.cf-wizard-content {
+	padding: 28px;
+	flex: 1;
+}
+
+.cf-wizard-footer {
+	padding: 16px 28px;
+	border-top: 1px solid var(--cf-border);
+	background: var(--cf-bg-subtle);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.cf-wizard-sidebar {
+	background: var(--cf-bg-subtle);
+	border-left: 1px solid var(--cf-border);
+	padding: 24px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+.cf-summary-heading {
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--cf-text-muted);
+	margin: 0 0 16px 0;
+}
+
+.cf-summary-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	font-size: 13px;
+}
+
+.cf-summary-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 10px;
+	color: var(--cf-text-secondary);
+}
+
+.cf-summary-row strong {
+	color: var(--cf-text-primary);
+	font-weight: 600;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.cf-summary-divider {
+	height: 1px;
+	background: var(--cf-border);
+	margin: 12px 0;
+}
+
+.cf-summary-total {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--cf-text-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.cf-summary-deposit-box {
+	margin-top: 12px;
+	padding: 10px 12px;
+	background: var(--cf-accent-soft);
+	border: 1px solid rgba(37, 99, 235, 0.2);
+	border-radius: var(--cf-radius-sm);
+	font-size: 12px;
+	color: var(--cf-accent-brand);
+	display: flex;
+	justify-content: space-between;
+	font-weight: 600;
+}
+
+/* Filter Tabs & Category Pills */
+.cf-filter-tabs {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-bottom: 18px;
+}
+
+.cf-tab-btn {
+	padding: 7px 14px;
+	border-radius: 999px;
+	border: 1px solid var(--cf-border);
+	background: var(--cf-bg-surface);
+	color: var(--cf-text-secondary);
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: all 0.14s ease;
+}
+
+.cf-tab-btn:hover {
+	border-color: var(--cf-border-strong);
+	color: var(--cf-text-primary);
+}
+
+.cf-tab-btn.is-active {
+	background: var(--cf-text-primary);
+	color: #ffffff;
+	border-color: var(--cf-text-primary);
+}
+
+/* Service & Extra Selection Cards */
+.cf-card-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.cf-select-card {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 16px 18px;
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius-sm);
+	background: var(--cf-bg-surface);
+	cursor: pointer;
+	transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.cf-select-card:hover {
+	border-color: var(--cf-border-strong);
+}
+
+.cf-select-card.is-selected {
+	border-color: var(--cf-accent-brand);
+	background: var(--cf-accent-soft);
+	box-shadow: 0 0 0 1px var(--cf-accent-brand);
+}
+
+.cf-card-title {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--cf-text-primary);
+	margin: 0 0 4px 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.cf-card-desc {
+	font-size: 13px;
+	color: var(--cf-text-secondary);
+	margin: 0 0 8px 0;
+}
+
+.cf-card-meta {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	font-size: 12px;
+	color: var(--cf-text-muted);
+}
+
+.cf-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	background: var(--cf-bg-muted);
+	color: var(--cf-text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.cf-badge-deposit {
+	background: var(--cf-warning-soft);
+	color: #b45309;
+}
+
+.cf-badge-success {
+	background: var(--cf-success-soft);
+	color: #047857;
+}
+
+.cf-card-price {
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--cf-text-primary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* Date Picker & Grouped Time Slot Matrix */
+.cf-date-slot-grid {
+	display: grid;
+	grid-template-columns: 280px 1fr;
+	gap: 24px;
+	align-items: start;
+}
+
+.cf-date-box {
+	background: var(--cf-bg-subtle);
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius-sm);
+	padding: 16px;
+}
+
+.cf-timezone-note {
+	font-size: 12px;
+	color: var(--cf-text-secondary);
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--cf-border);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.cf-slot-period-group {
+	margin-bottom: 18px;
+}
+
+.cf-slot-period-label {
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--cf-text-muted);
+	margin: 0 0 10px 0;
+}
+
+.cf-slots-matrix {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+	gap: 8px;
+}
+
+.cf-slot-btn {
+	padding: 10px 12px;
+	border-radius: var(--cf-radius-sm);
+	border: 1px solid var(--cf-border);
+	background: var(--cf-bg-surface);
+	color: var(--cf-text-primary);
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	text-align: center;
+	transition: all 0.12s ease;
+}
+
+.cf-slot-btn:hover {
+	border-color: var(--cf-accent-brand);
+	color: var(--cf-accent-brand);
+}
+
+.cf-slot-btn.is-selected {
+	background: var(--cf-accent-brand);
+	border-color: var(--cf-accent-brand);
+	color: #ffffff;
+}
+
+.cf-slot-staff-sub {
+	display: block;
+	font-size: 10px;
+	font-weight: 400;
+	opacity: 0.8;
+	margin-top: 2px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Forms, Inputs & Gateway Radio Cards */
+.cf-form-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 14px;
+}
+
+.cf-form-field {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	margin-bottom: 14px;
+}
+
+.cf-form-field.cf-full {
+	grid-column: 1 / -1;
+}
+
+.cf-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--cf-text-primary);
+}
+
+.cf-input,
+.cf-select,
+.cf-textarea {
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius-sm);
+	background: var(--cf-bg-surface);
+	color: var(--cf-text-primary);
+	font-size: 14px;
+	font-family: inherit;
+	transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.cf-input:focus,
+.cf-select:focus,
+.cf-textarea:focus {
+	outline: none;
+	border-color: var(--cf-accent-brand);
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.cf-gateway-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 10px;
+	margin-top: 8px;
+}
+
+.cf-gateway-card {
+	padding: 12px 14px;
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius-sm);
+	background: var(--cf-bg-surface);
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	transition: all 0.14s ease;
+}
+
+.cf-gateway-card.is-selected {
+	border-color: var(--cf-accent-brand);
+	background: var(--cf-accent-soft);
+	box-shadow: 0 0 0 1px var(--cf-accent-brand);
+}
+
+.cf-gateway-name {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--cf-text-primary);
+}
+
+.cf-gateway-sub {
+	font-size: 11px;
+	color: var(--cf-text-secondary);
+}
+
+/* Primary & Secondary Buttons */
+.cf-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 10px 18px;
+	border-radius: var(--cf-radius-sm);
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	border: 1px solid transparent;
+	text-decoration: none;
+	transition: all 0.14s ease;
+}
+
+.cf-btn-primary {
+	background: var(--cf-accent-brand);
+	color: #ffffff;
+}
+
+.cf-btn-primary:hover {
+	filter: brightness(0.94);
+	color: #ffffff;
+}
+
+.cf-btn-secondary {
+	background: var(--cf-bg-surface);
+	border-color: var(--cf-border-strong);
+	color: var(--cf-text-primary);
+}
+
+.cf-btn-secondary:hover {
+	background: var(--cf-bg-muted);
+}
+
+.cf-btn-danger {
+	background: var(--cf-danger-soft);
+	border-color: rgba(239, 68, 68, 0.3);
+	color: var(--cf-danger);
+}
+
+/* Catalog & Events Responsive Grids */
+.cf-catalog-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+	gap: 18px;
+}
+
+.cf-catalog-card {
+	background: var(--cf-bg-surface);
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius);
+	padding: 22px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 16px;
+	box-shadow: var(--cf-shadow);
+}
+
+.cf-progress-track {
+	width: 100%;
+	height: 6px;
+	background: var(--cf-bg-muted);
+	border-radius: 999px;
+	overflow: hidden;
+	margin: 8px 0;
+}
+
+.cf-progress-fill {
+	height: 100%;
+	background: var(--cf-accent-brand);
+	border-radius: 999px;
+}
+
+/* Receipt Confirmation Box */
+.cf-receipt-card {
+	text-align: center;
+	padding: 28px 20px;
+}
+
+.cf-receipt-code {
+	display: inline-block;
+	font-family: 'JetBrains Mono', monospace;
+	font-size: 18px;
+	font-weight: 700;
+	padding: 8px 16px;
+	background: var(--cf-bg-subtle);
+	border: 1px dashed var(--cf-border-strong);
+	border-radius: var(--cf-radius-sm);
+	margin: 12px 0;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 780px) {
+	.cf-wizard-shell {
+		grid-template-columns: 1fr;
+	}
+	.cf-wizard-sidebar {
+		border-left: none;
+		border-top: 1px solid var(--cf-border);
+	}
+	.cf-date-slot-grid,
+	.cf-form-grid {
+		grid-template-columns: 1fr;
+	}
+}
