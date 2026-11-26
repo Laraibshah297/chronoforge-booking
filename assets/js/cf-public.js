@@ -1,11 +1,10 @@
 /**
- * ChronoForge Booking — Interactive Front-End Engine (cf-public.js)
- * Powers:
- * 1. Split-Pane Step-by-Step Booking Wizard ([chronoforge_booking] & Elementor Widget)
- * 2. Filterable Service Catalog Grid ([chronoforge_catalog] & Elementor Widget)
- * 3. Events & Workshops Ticket Calendar ([chronoforge_events] & Elementor Widget)
- * 4. Customer Self-Service Reschedule/Cancel Portal ([chronoforge_customer_portal])
- * 5. Staff Daily Agenda & Attendance Portal ([chronoforge_staff_portal])
+ * ChronoForge Booking — Interactive Front-End Engine v2.0 (cf-public.js)
+ * Crafted to outclass Amelia 2.0, LatePoint & Cal.com.
+ * - Amelia 2.0 Signature Left Vertical Stepper Sidebar with live selection chips
+ * - True 7-Column Interactive Month Calendar Component with availability dots
+ * - Tactile Specialist Avatar Cards & Quantity Steppers (- / +)
+ * - 100% Bespoke Vector SVG Iconography (Zero emojis)
  */
 (function () {
 	'use strict';
@@ -24,6 +23,31 @@
 		? Intl.DateTimeFormat().resolvedOptions().timeZone
 		: 'UTC';
 
+	// Bespoke 1.85px stroke vector SVG icons (Zero emojis)
+	const ICONS = {
+		calendar: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+		clock: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+		user: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+		users: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+		check: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg>',
+		sparkles: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>',
+		shield: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+		chevronLeft: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="15 18 9 12 15 6"/></svg>',
+		chevronRight: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9 18 15 12 9 6"/></svg>',
+		arrowLeft: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+		arrowRight: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+		globe: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+		repeat: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+		tag: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
+		card: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
+		paypal: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 20l2-13h6c3 0 5 1.5 4.5 4.5-.5 3-2.5 4.5-5.5 4.5H10l-1 4H7z"/><path d="M5 17l2-13h6c2.5 0 4.5 1.2 4 4"/></svg>',
+		building: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="9.01" y2="6"/><line x1="15" y1="6" x2="15.01" y2="6"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/><line x1="9" y1="14" x2="9.01" y2="14"/><line x1="15" y1="14" x2="15.01" y2="14"/><path d="M9 22v-4h6v4"/></svg>',
+		download: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+		mapPin: '<svg class="cf-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+	};
+
+	const AVATAR_COLORS = ['#4f46e5', '#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b'];
+
 	function esc(str) {
 		const div = document.createElement('div');
 		div.textContent = str == null ? '' : String(str);
@@ -34,13 +58,40 @@
 		return cfg.currencySymbol + Number(amount || 0).toFixed(2);
 	}
 
+	function initials(first, last) {
+		const f = (first || 'S').replace('Dr. ', '').trim()[0] || 'S';
+		const l = (last || 'P').trim()[0] || '';
+		return (f + l).toUpperCase();
+	}
+
+	function formatReadableDate(ymd) {
+		if (!ymd) return '—';
+		const parts = ymd.split('-');
+		if (parts.length !== 3) return ymd;
+		const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+		return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+	}
+
+	function parseDateLead(ymd) {
+		const parts = (ymd || '').split('-');
+		if (parts.length !== 3) return { month: 'NOV', day: '28' };
+		const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+		return {
+			month: d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase(),
+			day: String(d.getDate()).padStart(2, '0'),
+		};
+	}
+
 	function getTomorrowDate() {
 		const d = new Date();
 		d.setDate(d.getDate() + 1);
 		if (d.getDay() === 0) {
 			d.setDate(d.getDate() + 1);
 		}
-		return d.toISOString().split('T')[0];
+		const y = d.getFullYear();
+		const m = String(d.getMonth() + 1).padStart(2, '0');
+		const day = String(d.getDate()).padStart(2, '0');
+		return `${y}-${m}-${day}`;
 	}
 
 	async function apiFetch(path, options = {}) {
@@ -70,7 +121,7 @@
 	}
 
 	// =========================================================================
-	// 1. STEP-BY-STEP SPLIT-PANE BOOKING WIZARD
+	// 1. AMELIA 2.0 SIGNATURE STEP-BY-STEP BOOKING WIZARD
 	// =========================================================================
 	async function mountBookingWizard(el) {
 		let catalog;
@@ -85,12 +136,13 @@
 		const preCategory = parseInt(el.dataset.cfCategory || '0', 10);
 		const preEmployee = parseInt(el.dataset.cfEmployee || '0', 10);
 		const showSidebar = (el.dataset.cfSidebar || 'yes') !== 'no';
-		const wizardTitle = el.dataset.cfTitle || 'Schedule Your Appointment';
 
 		const services = catalog.services || [];
 		const categories = catalog.categories || [];
 		const employees = catalog.employees || [];
 		const firstSrv = services.find((s) => Number(s.id) === preService) || services[0] || null;
+		const initialTomorrow = getTomorrowDate();
+		const initParts = initialTomorrow.split('-');
 
 		const state = {
 			step: 1,
@@ -99,13 +151,16 @@
 			employeeId: preEmployee || 0,
 			persons: 1,
 			selectedExtras: {}, // { extraId: quantity }
-			date: getTomorrowDate(),
+			date: initialTomorrow,
+			calYear: Number(initParts[0]),
+			calMonth: Number(initParts[1]) - 1, // 0-indexed
+			periodFilter: 'all', // 'all', 'morning', 'afternoon', 'evening'
 			slots: [],
 			loadingSlots: false,
 			selectedSlot: null,
 			couponInput: '',
 			appliedCoupon: null,
-			payMode: 'full', // 'full' or 'deposit'
+			payMode: 'full',
 			paymentMethod: cfg.stripeEnabled ? 'stripe' : 'onsite',
 			recurringEnabled: false,
 			recurringFreq: 'weekly',
@@ -132,16 +187,18 @@
 		function calculateTotals() {
 			const srv = getCurrentService();
 			if (!srv) {
-				return { base: 0, extrasTotal: 0, extrasDuration: 0, subtotal: 0, discount: 0, total: 0, deposit: 0, dueNow: 0 };
+				return { base: 0, extrasTotal: 0, extrasDuration: 0, extrasCount: 0, subtotal: 0, discount: 0, total: 0, deposit: 0, dueNow: 0 };
 			}
 			const base = Number(srv.price) * state.persons;
 			let extrasTotal = 0;
 			let extrasDuration = 0;
+			let extrasCount = 0;
 			(srv.extras || []).forEach((ext) => {
 				const qty = Number(state.selectedExtras[ext.id] || 0);
 				if (qty > 0) {
 					extrasTotal += Number(ext.price) * qty;
 					extrasDuration += Number(ext.duration) * qty;
+					extrasCount += qty;
 				}
 			});
 			const subtotal = base + extrasTotal;
@@ -161,7 +218,7 @@
 				deposit = +Number(srv.deposit_amount).toFixed(2);
 			}
 			const dueNow = (state.payMode === 'deposit' && deposit < total) ? deposit : total;
-			return { base, extrasTotal, extrasDuration, subtotal, discount, total, deposit, dueNow };
+			return { base, extrasTotal, extrasDuration, extrasCount, subtotal, discount, total, deposit, dueNow };
 		}
 
 		async function fetchSlotsForDate() {
@@ -193,6 +250,72 @@
 			}
 		}
 
+		// Build custom 7-column interactive month calendar HTML
+		function renderVisualMonthCalendar() {
+			const year = state.calYear;
+			const month = state.calMonth;
+			const monthLabel = new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+			// ISO weekday: Monday = 0 ... Sunday = 6
+			const firstDayJs = new Date(year, month, 1).getDay();
+			const startOffset = (firstDayJs + 6) % 7;
+			const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+			const todayNow = new Date();
+			const todayYmd = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+
+			const cells = [];
+			for (let i = 0; i < startOffset; i++) {
+				cells.push('<span class="cf-cal-day is-empty"></span>');
+			}
+
+			for (let d = 1; d <= daysInMonth; d++) {
+				const ymd = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+				const dayOfWeek = new Date(year, month, d).getDay(); // 0 = Sunday
+				const isPast = ymd < todayYmd;
+				const isSundayClosed = dayOfWeek === 0;
+				const isDisabled = isPast || isSundayClosed;
+				const isSelected = ymd === state.date;
+				const isToday = ymd === todayYmd;
+
+				const classes = [
+					'cf-cal-day',
+					isDisabled ? 'is-disabled' : '',
+					isSelected ? 'is-selected' : '',
+					isToday ? 'is-today' : '',
+				].filter(Boolean).join(' ');
+
+				cells.push(`
+					<button type="button" class="${classes}" ${isDisabled ? 'disabled' : `data-pick-date="${ymd}"`}>
+						<span>${d}</span>
+						${!isDisabled ? '<span class="cf-cal-avail-dot"></span>' : ''}
+					</button>
+				`);
+			}
+
+			return `
+				<div class="cf-visual-calendar-card">
+					<div class="cf-cal-header">
+						<span class="cf-cal-month-title">${esc(monthLabel)}</span>
+						<div class="cf-cal-nav-group">
+							<button type="button" class="cf-cal-nav-btn" id="cf-cal-prev" title="Previous Month">${ICONS.chevronLeft}</button>
+							<button type="button" class="cf-cal-nav-btn" id="cf-cal-next" title="Next Month">${ICONS.chevronRight}</button>
+						</div>
+					</div>
+					<div class="cf-cal-weekdays">
+						<span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+					</div>
+					<div class="cf-cal-days-grid">
+						${cells.join('')}
+					</div>
+					<div class="cf-tz-bar">
+						${ICONS.globe}
+						<span>Timezone: <strong>${esc(detectedTz)}</strong></span>
+					</div>
+				</div>
+			`;
+		}
+
 		function render() {
 			const srv = getCurrentService();
 			const totals = calculateTotals();
@@ -201,131 +324,175 @@
 				? state.selectedSlot.employee_name
 				: (empObj ? `${empObj.first_name} ${empObj.last_name}` : 'Any Available Specialist');
 
-			let stepContent = '';
+			const stepMeta = {
+				1: { title: 'Select Service & Specialist', subtitle: 'Choose a tailored session and your preferred practitioner.' },
+				2: { title: 'Customize Session & Add-Ons', subtitle: 'Enhance your session with optional deliverables or bring guests.' },
+				3: { title: 'Select Date & Time Slot', subtitle: 'Real-time availability adjusted to your local timezone.' },
+				4: { title: 'Your Details & Payment', subtitle: 'Complete your intake information and choose a payment option.' },
+				5: { title: 'Booking Confirmed', subtitle: 'Your appointment is locked in and calendar invitations are ready.' },
+			}[state.step];
 
+			let stageBodyHtml = '';
+
+			// STEP 1: SERVICE & SPECIALIST AVATAR CARDS
 			if (state.step === 1) {
 				const filteredServices = services.filter(
 					(s) => !state.activeCategory || Number(s.category_id) === Number(state.activeCategory)
 				);
 
-				stepContent = `
+				stageBodyHtml = `
 					<div class="cf-filter-tabs">
 						<button type="button" class="cf-tab-btn ${state.activeCategory === 0 ? 'is-active' : ''}" data-cat="0">All Categories</button>
 						${categories.map((c) => `
-							<button type="button" class="cf-tab-btn ${Number(state.activeCategory) === Number(c.id) ? 'is-active' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>
+							<button type="button" class="cf-tab-btn ${Number(state.activeCategory) === Number(c.id) ? 'is-active' : ''}" data-cat="${esc(c.id)}">
+								<span class="cf-cat-dot" style="background:${esc(c.color || '#4f46e5')};"></span>
+								${esc(c.name)}
+							</button>
 						`).join('')}
 					</div>
-					<div class="cf-card-list">
+
+					<div class="cf-service-grid">
 						${filteredServices.map((s) => {
 							const isSel = Number(s.id) === Number(state.serviceId);
-							const depBadge = s.deposit_type !== 'none'
-								? `<span class="cf-badge cf-badge-deposit">${s.deposit_type === 'percentage' ? Number(s.deposit_amount) + '% Deposit Option' : money(s.deposit_amount) + ' Deposit Option'}</span>`
+							const depPill = s.deposit_type !== 'none'
+								? `<span class="cf-meta-pill is-deposit">${s.deposit_type === 'percentage' ? Number(s.deposit_amount) + '% Deposit Available' : money(s.deposit_amount) + ' Deposit Available'}</span>`
 								: '';
 							return `
-								<div class="cf-select-card ${isSel ? 'is-selected' : ''}" data-select-service="${esc(s.id)}">
-									<div>
-										<h4 class="cf-card-title">${esc(s.name)} ${depBadge}</h4>
-										<p class="cf-card-desc">${esc(s.description)}</p>
-										<div class="cf-card-meta">
-											<span class="cf-badge">⏱ ${esc(s.duration)} mins</span>
-											${Number(s.buffer_after) > 0 ? `<span class="cf-badge">+${esc(s.buffer_after)}m buffer</span>` : ''}
-											${Number(s.max_capacity) > 1 ? `<span class="cf-badge">Up to ${esc(s.max_capacity)} guests</span>` : ''}
+								<div class="cf-service-card ${isSel ? 'is-selected' : ''}" data-select-service="${esc(s.id)}">
+									<div class="cf-service-card-left">
+										<div class="cf-radio-indicator"></div>
+										<div>
+											<h4 class="cf-card-title">${esc(s.name)}</h4>
+											<p class="cf-card-desc">${esc(s.description)}</p>
+											<div class="cf-card-meta">
+												<span class="cf-meta-pill">${ICONS.clock} ${esc(s.duration)} mins</span>
+												${Number(s.buffer_after) > 0 ? `<span class="cf-meta-pill">+${esc(s.buffer_after)}m prep buffer</span>` : ''}
+												${Number(s.max_capacity) > 1 ? `<span class="cf-meta-pill">${ICONS.users} Up to ${esc(s.max_capacity)} guests</span>` : ''}
+												${depPill}
+											</div>
 										</div>
 									</div>
-									<div class="cf-card-price">${money(s.price)}</div>
+									<div class="cf-card-price-col">
+										<div class="cf-card-price">${money(s.price)}</div>
+										<span class="cf-card-price-sub">per session</span>
+									</div>
 								</div>
 							`;
 						}).join('')}
 					</div>
-					<div class="cf-form-field" style="margin-top:20px;">
-						<label class="cf-label">Preferred Specialist</label>
-						<select class="cf-select" id="cf-emp-select">
-							<option value="0" ${state.employeeId === 0 ? 'selected' : ''}>Any Available Specialist (Fastest Availability)</option>
-							${employees.map((e) => `
-								<option value="${esc(e.id)}" ${Number(state.employeeId) === Number(e.id) ? 'selected' : ''}>
-									${esc(e.first_name)} ${esc(e.last_name)} — ${esc(e.title)}
-								</option>
-							`).join('')}
-						</select>
+
+					<div class="cf-section-label">${ICONS.user} Choose Your Specialist</div>
+					<div class="cf-staff-cards-grid">
+						<div class="cf-staff-card ${state.employeeId === 0 ? 'is-selected' : ''}" data-pick-emp="0">
+							<div class="cf-avatar" style="background:linear-gradient(135deg,#4f46e5,#0ea5e9);">
+								${ICONS.sparkles}
+							</div>
+							<div class="cf-staff-card-info">
+								<div class="cf-staff-card-name">Any Available</div>
+								<div class="cf-staff-card-role">Earliest Open Slot</div>
+							</div>
+						</div>
+						${employees.map((e, idx) => {
+							const isSel = Number(state.employeeId) === Number(e.id);
+							const bg = e.badge_color || AVATAR_COLORS[idx % AVATAR_COLORS.length];
+							return `
+								<div class="cf-staff-card ${isSel ? 'is-selected' : ''}" data-pick-emp="${esc(e.id)}">
+									<div class="cf-avatar" style="background:${esc(bg)};">${esc(initials(e.first_name, e.last_name))}</div>
+									<div class="cf-staff-card-info">
+										<div class="cf-staff-card-name">${esc(e.first_name)} ${esc(e.last_name)}</div>
+										<div class="cf-staff-card-role">${esc(e.title)}</div>
+									</div>
+								</div>
+							`;
+						}).join('')}
 					</div>
 				`;
-			} else if (state.step === 2) {
+			}
+
+			// STEP 2: EXTRAS & GUEST CAPACITY STEPPERS
+			else if (state.step === 2) {
 				const srvExtras = (srv && srv.extras) ? srv.extras : [];
 				const maxCap = srv ? Math.max(1, Number(srv.max_capacity)) : 1;
 
-				stepContent = `
-					<h3 style="margin:0 0 6px 0;font-size:16px;">Customize Your Session & Extras</h3>
-					<p style="margin:0 0 18px 0;font-size:13px;color:var(--cf-text-secondary);">Optional add-ons dynamically extend your appointment time slot.</p>
+				stageBodyHtml = `
 					${maxCap > 1 ? `
-						<div class="cf-form-field" style="margin-bottom:18px;">
-							<label class="cf-label">Number of Guests / Attendees (Max ${maxCap})</label>
-							<input type="number" class="cf-input" id="cf-persons-input" min="1" max="${maxCap}" value="${esc(state.persons)}" style="max-width:140px;" />
+						<div class="cf-guest-capacity-bar">
+							<div>
+								<h4 class="cf-card-title" style="margin:0;">${ICONS.users} Bringing Anyone With You?</h4>
+								<p class="cf-card-desc" style="margin:2px 0 0 0;">This session supports up to ${maxCap} attendees at once.</p>
+							</div>
+							<div class="cf-qty-stepper">
+								<button type="button" class="cf-qty-btn" id="cf-guest-minus">−</button>
+								<span class="cf-qty-val">${esc(state.persons)}</span>
+								<button type="button" class="cf-qty-btn" id="cf-guest-plus">+</button>
+							</div>
 						</div>
 					` : ''}
-					<div class="cf-card-list">
-						${srvExtras.length === 0 ? `<p style="font-size:13px;color:var(--cf-text-muted);">No extra add-ons required for this service. Click Continue to pick your date & time.</p>` : ''}
+
+					<div class="cf-section-label" style="margin-top:0;">${ICONS.sparkles} Optional Session Add-Ons & Deliverables</div>
+					<div class="cf-service-grid">
+						${srvExtras.length === 0 ? `
+							<div class="cf-service-card" style="cursor:default;">
+								<div>
+									<h4 class="cf-card-title">No Optional Add-Ons Required</h4>
+									<p class="cf-card-desc" style="margin:0;">Everything needed for ${esc(srv ? srv.name : 'this service')} is already included. Click Continue to choose your date and time.</p>
+								</div>
+							</div>
+						` : ''}
 						${srvExtras.map((ext) => {
 							const qty = Number(state.selectedExtras[ext.id] || 0);
+							const maxQ = Math.max(1, Number(ext.max_quantity || 1));
 							return `
-								<div class="cf-select-card ${qty > 0 ? 'is-selected' : ''}" data-toggle-extra="${esc(ext.id)}">
-									<div>
-										<h4 class="cf-card-title">${esc(ext.name)}</h4>
-										<p class="cf-card-desc">${esc(ext.description)}</p>
-										<div class="cf-card-meta">
-											${Number(ext.duration) > 0 ? `<span class="cf-badge">+${esc(ext.duration)} mins</span>` : ''}
-											<span class="cf-badge">${qty > 0 ? 'Added ✓' : 'Click to Add'}</span>
+								<div class="cf-service-card ${qty > 0 ? 'is-selected' : ''}" data-card-extra="${esc(ext.id)}">
+									<div class="cf-service-card-left">
+										<div>
+											<h4 class="cf-card-title">${esc(ext.name)}</h4>
+											<p class="cf-card-desc">${esc(ext.description)}</p>
+											<div class="cf-card-meta">
+												${Number(ext.duration) > 0 ? `<span class="cf-meta-pill">${ICONS.clock} +${esc(ext.duration)} mins</span>` : ''}
+												<span class="cf-meta-pill">+${money(ext.price)} each</span>
+											</div>
 										</div>
 									</div>
-									<div class="cf-card-price">+${money(ext.price)}</div>
+									<div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;">
+										<div class="cf-card-price">+${money(ext.price)}</div>
+										<div class="cf-qty-stepper" data-stop-prop="1">
+											<button type="button" class="cf-qty-btn" data-extra-minus="${esc(ext.id)}">−</button>
+											<span class="cf-qty-val">${qty}</span>
+											<button type="button" class="cf-qty-btn" data-extra-plus="${esc(ext.id)}" data-max="${maxQ}">+</button>
+										</div>
+									</div>
 								</div>
 							`;
 						}).join('')}
 					</div>
 				`;
-			} else if (state.step === 3) {
-				const morning = state.slots.filter((s) => s.period === 'morning');
-				const afternoon = state.slots.filter((s) => s.period === 'afternoon');
-				const evening = state.slots.filter((s) => s.period === 'evening');
+			}
 
-				const renderPeriod = (label, list) => list.length === 0 ? '' : `
-					<div class="cf-slot-period-group">
-						<h5 class="cf-slot-period-label">${esc(label)}</h5>
-						<div class="cf-slots-matrix">
-							${list.map((slot) => {
-								const isSel = state.selectedSlot && state.selectedSlot.time === slot.time;
-								return `
-									<button type="button" class="cf-slot-btn ${isSel ? 'is-selected' : ''}" data-slot-time="${esc(slot.time)}">
-										${esc(slot.label)}
-										<span class="cf-slot-staff-sub">${esc(slot.employee_name)}</span>
-									</button>
-								`;
-							}).join('')}
-						</div>
-					</div>
-				`;
+			// STEP 3: AMELIA 2.0 VISUAL INTERACTIVE MONTH CALENDAR + SLOT MATRIX
+			else if (state.step === 3) {
+				const filteredSlots = state.slots.filter(
+					(s) => state.periodFilter === 'all' || s.period === state.periodFilter
+				);
 
-				stepContent = `
-					<div class="cf-date-slot-grid">
-						<div class="cf-date-box">
-							<label class="cf-label" style="display:block;margin-bottom:8px;">Select Date</label>
-							<input type="date" class="cf-input" id="cf-date-picker" value="${esc(state.date)}" min="${esc(new Date().toISOString().split('T')[0])}" />
-							<div class="cf-timezone-note">
-								🌐 Timezone: <strong>${esc(detectedTz)}</strong>
-							</div>
+				stageBodyHtml = `
+					<div class="cf-calendar-slots-layout">
+						<div>
+							${renderVisualMonthCalendar()}
 							${srv && Number(srv.allow_recurring) === 1 ? `
-								<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--cf-border);">
-									<label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;">
+								<div class="cf-visual-calendar-card" style="margin-top:12px;padding:14px 16px;">
+									<label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+										<span style="display:flex;align-items:center;gap:7px;">${ICONS.repeat} Repeat Recurring Series</span>
 										<input type="checkbox" id="cf-recurring-toggle" ${state.recurringEnabled ? 'checked' : ''} />
-										Repeat Recurring Appointment
 									</label>
 									${state.recurringEnabled ? `
-										<div style="display:flex;gap:6px;margin-top:8px;">
-											<select class="cf-select" id="cf-rec-freq" style="font-size:12px;padding:6px;">
-												<option value="weekly" ${state.recurringFreq === 'weekly' ? 'selected' : ''}>Weekly</option>
+										<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+											<select class="cf-select" id="cf-rec-freq" style="font-size:12px;padding:7px;">
+												<option value="weekly" ${state.recurringFreq === 'weekly' ? 'selected' : ''}>Every Week</option>
 												<option value="biweekly" ${state.recurringFreq === 'biweekly' ? 'selected' : ''}>Bi-Weekly</option>
 												<option value="monthly" ${state.recurringFreq === 'monthly' ? 'selected' : ''}>Monthly</option>
 											</select>
-											<select class="cf-select" id="cf-rec-count" style="font-size:12px;padding:6px;">
+											<select class="cf-select" id="cf-rec-count" style="font-size:12px;padding:7px;">
 												<option value="2" ${state.recurringCount === 2 ? 'selected' : ''}>2 Sessions</option>
 												<option value="3" ${state.recurringCount === 3 ? 'selected' : ''}>3 Sessions</option>
 												<option value="4" ${state.recurringCount === 4 ? 'selected' : ''}>4 Sessions</option>
@@ -335,36 +502,66 @@
 								</div>
 							` : ''}
 						</div>
-						<div>
-							${state.loadingSlots ? `<p style="font-size:13px;color:var(--cf-text-secondary);">Calculating real-time specialist availability...</p>` : ''}
-							${!state.loadingSlots && state.slots.length === 0 ? `
-								<div class="cf-select-card" style="flex-direction:column;cursor:default;">
-									<h4 class="cf-card-title">All Slots Booked on ${esc(state.date)}</h4>
-									<p class="cf-card-desc">Join our Priority Smart Waitlist and we will automatically notify you the instant a slot opens up.</p>
-									${state.waitlistJoined ? `<span class="cf-badge cf-badge-success">✓ Added to Priority Waitlist!</span>` : `
+
+						<div class="cf-slots-panel">
+							<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+								<div>
+									<h4 style="margin:0;font-size:14.5px;font-weight:700;">Available Times for ${esc(formatReadableDate(state.date))}</h4>
+									<span style="font-size:12px;color:var(--cf-text-secondary);">Total session block: ${(srv ? Number(srv.duration) : 60) + totals.extrasDuration} minutes</span>
+								</div>
+								<div class="cf-period-segmented">
+									<button type="button" class="cf-period-tab ${state.periodFilter === 'all' ? 'is-active' : ''}" data-period="all">All (${state.slots.length})</button>
+									<button type="button" class="cf-period-tab ${state.periodFilter === 'morning' ? 'is-active' : ''}" data-period="morning">Morning</button>
+									<button type="button" class="cf-period-tab ${state.periodFilter === 'afternoon' ? 'is-active' : ''}" data-period="afternoon">Afternoon</button>
+									<button type="button" class="cf-period-tab ${state.periodFilter === 'evening' ? 'is-active' : ''}" data-period="evening">Evening</button>
+								</div>
+							</div>
+
+							${state.loadingSlots ? `
+								<div style="padding:36px 20px;text-align:center;color:var(--cf-text-secondary);font-size:13px;background:var(--cf-bg-subtle);border-radius:12px;border:1px solid var(--cf-border);">
+									Calculating specialist shift availability...
+								</div>
+							` : ''}
+
+							${!state.loadingSlots && filteredSlots.length === 0 ? `
+								<div class="cf-service-card" style="flex-direction:column;cursor:default;">
+									<h4 class="cf-card-title">No Open Slots in This Window on ${esc(formatReadableDate(state.date))}</h4>
+									<p class="cf-card-desc">Join our Priority Smart Waitlist and we will automatically alert you the moment a slot opens up.</p>
+									${state.waitlistJoined ? `<span class="cf-meta-pill is-success">${ICONS.check} Added to Priority Waitlist</span>` : `
 										<div style="display:flex;gap:8px;width:100%;flex-wrap:wrap;">
-											<input type="text" class="cf-input" id="cf-wl-name" placeholder="Your Name" style="flex:1;" />
-											<input type="email" class="cf-input" id="cf-wl-email" placeholder="Your Email" style="flex:1;" />
+											<input type="text" class="cf-input" id="cf-wl-name" placeholder="Your Full Name" style="flex:1;" />
+											<input type="email" class="cf-input" id="cf-wl-email" placeholder="Your Email Address" style="flex:1;" />
 											<button type="button" class="cf-btn cf-btn-primary" id="cf-join-waitlist-btn">Join Waitlist</button>
 										</div>
 									`}
 								</div>
 							` : ''}
-							${!state.loadingSlots && state.slots.length > 0 ? `
-								${renderPeriod('Morning', morning)}
-								${renderPeriod('Afternoon', afternoon)}
-								${renderPeriod('Evening', evening)}
+
+							${!state.loadingSlots && filteredSlots.length > 0 ? `
+								<div class="cf-slots-matrix">
+									${filteredSlots.map((slot, idx) => {
+										const isSel = state.selectedSlot && state.selectedSlot.time === slot.time;
+										return `
+											<button type="button" class="cf-slot-btn ${isSel ? 'is-selected' : ''}" data-slot-time="${esc(slot.time)}" style="animation-delay:${idx * 25}ms;">
+												<span>${esc(slot.label)}</span>
+												<span class="cf-slot-staff-sub">${esc(slot.employee_name)}</span>
+											</button>
+										`;
+									}).join('')}
+								</div>
 							` : ''}
 						</div>
 					</div>
 				`;
-			} else if (state.step === 4) {
+			}
+
+			// STEP 4: CUSTOMER INTAKE, 1-CLICK COUPON PILLS, DEPOSIT SWITCH & STRIPE/PAYPAL CARDS
+			else if (state.step === 4) {
 				const hasDepositOption = totals.deposit < totals.total;
 				const customFields = (srv && Array.isArray(srv.custom_fields)) ? srv.custom_fields : [];
 
-				stepContent = `
-					<h3 style="margin:0 0 14px 0;font-size:16px;">Your Details & Payment Method</h3>
-					${state.errorMsg ? `<div style="padding:10px 14px;background:var(--cf-danger-soft);color:var(--cf-danger);border-radius:8px;font-size:13px;margin-bottom:14px;">${esc(state.errorMsg)}</div>` : ''}
+				stageBodyHtml = `
+					${state.errorMsg ? `<div style="padding:11px 14px;background:var(--cf-danger-soft);color:var(--cf-danger);border:1px solid rgba(239,68,68,0.25);border-radius:10px;font-size:13px;font-weight:600;margin-bottom:16px;">${esc(state.errorMsg)}</div>` : ''}
 					<div class="cf-form-grid">
 						<div class="cf-form-field">
 							<label class="cf-label">First Name *</label>
@@ -379,7 +576,7 @@
 							<input type="email" class="cf-input" id="cf-cust-email" value="${esc(state.customer.email)}" placeholder="alex@company.com" required />
 						</div>
 						<div class="cf-form-field">
-							<label class="cf-label">Mobile / WhatsApp Phone</label>
+							<label class="cf-label">Phone / WhatsApp Number</label>
 							<input type="tel" class="cf-input" id="cf-cust-phone" value="${esc(state.customer.phone)}" placeholder="+1 (555) 234-5678" />
 						</div>
 						${customFields.map((cf) => `
@@ -390,31 +587,43 @@
 										${(cf.options || []).map((opt) => `<option value="${esc(opt)}" ${state.customFields[cf.id] === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
 									</select>
 								` : `
-									<input type="text" class="cf-input cf-custom-field-input" data-cf-id="${esc(cf.id)}" value="${esc(state.customFields[cf.id] || '')}" placeholder="Enter details..." />
+									<input type="text" class="cf-input cf-custom-field-input" data-cf-id="${esc(cf.id)}" value="${esc(state.customFields[cf.id] || '')}" placeholder="Enter your objective or notes..." />
 								`}
 							</div>
 						`).join('')}
 					</div>
 
-					<div style="display:flex;gap:8px;align-items:flex-end;margin:10px 0 18px 0;">
-						<div style="flex:1;">
-							<label class="cf-label" style="display:block;margin-bottom:4px;">Promo / Coupon Code (Try WELCOME20)</label>
-							<input type="text" class="cf-input" id="cf-coupon-input" value="${esc(state.couponInput)}" placeholder="WELCOME20" />
+					<div style="background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:12px;padding:14px 16px;margin:8px 0 18px 0;">
+						<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+							<label class="cf-label" style="display:flex;align-items:center;gap:6px;">${ICONS.tag} Promotional Discount Code</label>
+							<div style="display:flex;gap:6px;">
+								<button type="button" class="cf-meta-pill" data-quick-coupon="WELCOME20" style="cursor:pointer;border:1px dashed var(--cf-accent-brand);color:var(--cf-accent-brand);background:var(--cf-accent-soft);">Try WELCOME20 (20% Off)</button>
+								<button type="button" class="cf-meta-pill" data-quick-coupon="VIP50" style="cursor:pointer;border:1px dashed var(--cf-border-strong);">Try VIP50 ($50 Off)</button>
+							</div>
 						</div>
-						<button type="button" class="cf-btn cf-btn-secondary" id="cf-apply-coupon-btn">Apply Code</button>
+						<div style="display:flex;gap:8px;">
+							<input type="text" class="cf-input" id="cf-coupon-input" value="${esc(state.couponInput)}" placeholder="Enter coupon code..." />
+							<button type="button" class="cf-btn cf-btn-secondary" id="cf-apply-coupon-btn">Apply</button>
+						</div>
 					</div>
 
 					${hasDepositOption ? `
 						<div style="margin-bottom:18px;">
-							<label class="cf-label" style="display:block;margin-bottom:6px;">Payment Schedule Option</label>
+							<label class="cf-label" style="display:block;margin-bottom:6px;">Payment Schedule</label>
 							<div class="cf-gateway-grid">
 								<div class="cf-gateway-card ${state.payMode === 'deposit' ? 'is-selected' : ''}" data-pay-mode="deposit">
-									<span class="cf-gateway-name">Pay Deposit Now (${money(totals.deposit)})</span>
-									<span class="cf-gateway-sub">Remaining ${money(totals.total - totals.deposit)} due at appointment</span>
+									<div class="cf-gateway-top">
+										<span class="cf-gateway-name">Pay Deposit Now (${money(totals.deposit)})</span>
+										<span class="cf-meta-pill is-deposit">Flexible</span>
+									</div>
+									<span class="cf-gateway-sub">Remaining ${money(totals.total - totals.deposit)} settled at appointment</span>
 								</div>
 								<div class="cf-gateway-card ${state.payMode === 'full' ? 'is-selected' : ''}" data-pay-mode="full">
-									<span class="cf-gateway-name">Pay Full Amount (${money(totals.total)})</span>
-									<span class="cf-gateway-sub">Complete settlement upfront</span>
+									<div class="cf-gateway-top">
+										<span class="cf-gateway-name">Pay Full Amount (${money(totals.total)})</span>
+										<span class="cf-meta-pill is-success">100% Settled</span>
+									</div>
+									<span class="cf-gateway-sub">Complete entire booking payment today</span>
 								</div>
 							</div>
 						</div>
@@ -424,118 +633,193 @@
 						<label class="cf-label" style="display:block;margin-bottom:6px;">Select Payment Gateway</label>
 						<div class="cf-gateway-grid">
 							<div class="cf-gateway-card ${state.paymentMethod === 'stripe' ? 'is-selected' : ''}" data-gateway="stripe">
-								<span class="cf-gateway-name">💳 Credit / Debit Card (Stripe)</span>
-								<span class="cf-gateway-sub">Instant encrypted checkout via Stripe</span>
+								<div class="cf-gateway-top">
+									<span class="cf-gateway-name">${ICONS.card} Stripe Card Checkout</span>
+								</div>
+								<span class="cf-gateway-sub">Visa, Mastercard, Amex, Apple Pay</span>
 							</div>
 							<div class="cf-gateway-card ${state.paymentMethod === 'paypal' ? 'is-selected' : ''}" data-gateway="paypal">
-								<span class="cf-gateway-name">🅿️ PayPal Express</span>
-								<span class="cf-gateway-sub">Pay securely with your PayPal account</span>
+								<div class="cf-gateway-top">
+									<span class="cf-gateway-name">${ICONS.paypal} PayPal Express</span>
+								</div>
+								<span class="cf-gateway-sub">Fast checkout with PayPal balance</span>
 							</div>
 							<div class="cf-gateway-card ${state.paymentMethod === 'onsite' ? 'is-selected' : ''}" data-gateway="onsite">
-								<span class="cf-gateway-name">🏢 Pay at Venue / Cash</span>
-								<span class="cf-gateway-sub">Reserve slot now & settle in person</span>
+								<div class="cf-gateway-top">
+									<span class="cf-gateway-name">${ICONS.building} Pay at Venue</span>
+								</div>
+								<span class="cf-gateway-sub">Reserve slot now, settle in person</span>
 							</div>
-						</div>
-					</div>
-				`;
-			} else if (state.step === 5 && state.receipt) {
-				const r = state.receipt;
-				const ps = r.payment_session || {};
-				stepContent = `
-					<div class="cf-receipt-card">
-						<span class="cf-badge cf-badge-success" style="font-size:13px;padding:5px 14px;">✓ Appointment Confirmed</span>
-						<h3 style="margin:12px 0 4px 0;font-size:20px;">${esc(r.service_name)}</h3>
-						<p style="margin:0;color:var(--cf-text-secondary);font-size:14px;">
-							${esc(r.booking_date)} at ${esc(r.start_time)} with <strong>${esc(r.employee_name)}</strong>
-						</p>
-						<div class="cf-receipt-code">${esc(r.booking_code)}</div>
-						<p style="font-size:12px;color:var(--cf-text-muted);margin:0 0 18px 0;">
-							Save your Booking Reference Code to reschedule or manage your booking anytime in the Customer Portal.
-						</p>
-
-						${ps.mode === 'live_redirect' && ps.checkout_url ? `
-							<div style="margin-bottom:18px;">
-								<a href="${esc(ps.checkout_url)}" class="cf-btn cf-btn-primary">Complete ${esc(r.payment_method.toUpperCase())} Payment (${money(r.pricing.due_now)}) →</a>
-							</div>
-						` : ''}
-
-						${ps.mode === 'sandbox_simulation' ? `
-							<div style="margin:0 auto 18px auto;max-width:460px;padding:12px;background:var(--cf-accent-soft);border:1px solid rgba(37,99,235,0.25);border-radius:8px;">
-								<p style="margin:0 0 8px 0;font-size:12px;color:var(--cf-accent-brand);">
-									<strong>${esc(r.payment_method.toUpperCase())} Sandbox Checkout Ready:</strong> Click below to simulate instant payment capture (${money(r.pricing.due_now)}).
-								</p>
-								<button type="button" class="cf-btn cf-btn-primary" id="cf-sim-pay-btn">Complete Instant Sandbox Payment (${money(r.pricing.due_now)})</button>
-							</div>
-						` : ''}
-
-						<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px;">
-							${r.calendar_links && r.calendar_links.google ? `<a href="${esc(r.calendar_links.google)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">📅 Add to Google Calendar</a>` : ''}
-							${r.calendar_links && r.calendar_links.outlook ? `<a href="${esc(r.calendar_links.outlook)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">📆 Add to Outlook</a>` : ''}
-							<button type="button" class="cf-btn cf-btn-secondary" id="cf-download-ics-btn">⬇ Download .ICS File</button>
-							<button type="button" class="cf-btn cf-btn-secondary" id="cf-book-another-btn">+ Book Another</button>
 						</div>
 					</div>
 				`;
 			}
 
-			el.innerHTML = `
-				<div class="cf-wizard-shell ${showSidebar ? '' : 'cf-no-sidebar'}">
-					<div class="cf-wizard-main">
-						<div class="cf-step-header">
-							<h2 class="cf-step-header-title">${esc(wizardTitle)}</h2>
-							<div class="cf-steps-nav">
-								<span class="cf-step-pill ${state.step === 1 ? 'is-active' : (state.step > 1 ? 'is-done' : '')}"><span class="cf-step-num">1</span> Service</span>
-								<span class="cf-step-pill ${state.step === 2 ? 'is-active' : (state.step > 2 ? 'is-done' : '')}"><span class="cf-step-num">2</span> Extras</span>
-								<span class="cf-step-pill ${state.step === 3 ? 'is-active' : (state.step > 3 ? 'is-done' : '')}"><span class="cf-step-num">3</span> Date & Time</span>
-								<span class="cf-step-pill ${state.step === 4 ? 'is-active' : (state.step > 4 ? 'is-done' : '')}"><span class="cf-step-num">4</span> Checkout</span>
+			// STEP 5: CONFIRMATION RECEIPT & CALENDAR SYNC
+			else if (state.step === 5 && state.receipt) {
+				const r = state.receipt;
+				const ps = r.payment_session || {};
+				stageBodyHtml = `
+					<div class="cf-receipt-card">
+						<div class="cf-receipt-check-circle">${ICONS.check}</div>
+						<h3 style="margin:0 0 6px 0;font-size:21px;font-weight:800;letter-spacing:-0.02em;">${esc(r.service_name)}</h3>
+						<p style="margin:0;color:var(--cf-text-secondary);font-size:14px;">
+							${esc(formatReadableDate(r.booking_date))} at <strong>${esc(r.start_time)}</strong> with <strong>${esc(r.employee_name)}</strong>
+						</p>
+						<div class="cf-receipt-code">${esc(r.booking_code)}</div>
+						<p style="font-size:12.5px;color:var(--cf-text-muted);max-width:440px;margin:0 auto 20px auto;">
+							Keep your Booking Code to reschedule or cancel anytime via the Self-Service Customer Portal.
+						</p>
+
+						${ps.mode === 'sandbox_simulation' ? `
+							<div style="margin:0 auto 20px auto;max-width:460px;padding:14px 16px;background:var(--cf-accent-soft);border:1px solid rgba(79,70,229,0.25);border-radius:12px;">
+								<p style="margin:0 0 10px 0;font-size:12.5px;color:var(--cf-accent-brand);font-weight:600;">
+									${esc(r.payment_method.toUpperCase())} Express Checkout Ready — Amount Due: ${money(r.pricing.due_now)}
+								</p>
+								<button type="button" class="cf-btn cf-btn-primary" id="cf-sim-pay-btn">${ICONS.shield} Authorize ${esc(r.payment_method.toUpperCase())} Payment (${money(r.pricing.due_now)})</button>
 							</div>
+						` : ''}
+
+						<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+							${r.calendar_links && r.calendar_links.google ? `<a href="${esc(r.calendar_links.google)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">${ICONS.calendar} Google Calendar</a>` : ''}
+							${r.calendar_links && r.calendar_links.outlook ? `<a href="${esc(r.calendar_links.outlook)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">${ICONS.calendar} Outlook Calendar</a>` : ''}
+							<button type="button" class="cf-btn cf-btn-secondary" id="cf-download-ics-btn">${ICONS.download} Download .ICS</button>
+							<button type="button" class="cf-btn cf-btn-secondary" id="cf-book-another-btn">+ Schedule Another</button>
 						</div>
-						<div class="cf-wizard-content">
-							${stepContent}
-						</div>
-						${state.step < 5 ? `
-							<div class="cf-wizard-footer">
+					</div>
+				`;
+			}
+
+			// Render Full Amelia 2.0 Left Vertical Stepper Sidebar + Right Main Stage
+			el.innerHTML = `
+				<div class="cf-amelia-shell ${showSidebar ? '' : 'cf-no-sidebar'}">
+					${showSidebar ? `
+						<aside class="cf-amelia-sidebar">
+							<div>
+								<div class="cf-sidebar-brand">
+									<div class="cf-sidebar-brand-left">
+										<div class="cf-sidebar-logo-mark">${ICONS.calendar}</div>
+										<div>
+											<span class="cf-sidebar-brand-name">ChronoForge</span>
+											<span class="cf-sidebar-live-status"><span class="cf-live-dot"></span> Live Scheduling</span>
+										</div>
+									</div>
+								</div>
+
+								<div class="cf-vsteps-list">
+									<div class="cf-vstep-item ${state.step === 1 ? 'is-active' : (state.step > 1 ? 'is-done is-clickable' : '')}" data-jump-step="1">
+										<div class="cf-vstep-node">${state.step > 1 ? ICONS.check : '1'}</div>
+										<div class="cf-vstep-body">
+											<p class="cf-vstep-title">Service & Specialist</p>
+											${srv ? `
+												<div class="cf-vstep-chip">
+													<strong>${esc(srv.name)}</strong>
+													<span>${esc(staffLabel)} • ${esc(srv.duration)}m</span>
+												</div>
+											` : ''}
+										</div>
+									</div>
+
+									<div class="cf-vstep-item ${state.step === 2 ? 'is-active' : (state.step > 2 ? 'is-done is-clickable' : '')}" data-jump-step="2">
+										<div class="cf-vstep-node">${state.step > 2 ? ICONS.check : '2'}</div>
+										<div class="cf-vstep-body">
+											<p class="cf-vstep-title">Extras & Guests</p>
+											${(state.step >= 2 || totals.extrasCount > 0 || state.persons > 1) ? `
+												<div class="cf-vstep-chip">
+													<strong>${totals.extrasCount > 0 ? `${totals.extrasCount} Add-On(s) (+${money(totals.extrasTotal)})` : 'Standard Package'}</strong>
+													<span>${esc(state.persons)} Attendee(s)</span>
+												</div>
+											` : ''}
+										</div>
+									</div>
+
+									<div class="cf-vstep-item ${state.step === 3 ? 'is-active' : (state.step > 3 ? 'is-done is-clickable' : '')}" data-jump-step="3">
+										<div class="cf-vstep-node">${state.step > 3 ? ICONS.check : '3'}</div>
+										<div class="cf-vstep-body">
+											<p class="cf-vstep-title">Date & Time Slot</p>
+											${state.selectedSlot ? `
+												<div class="cf-vstep-chip">
+													<strong>${esc(formatReadableDate(state.date))}</strong>
+													<span>${esc(state.selectedSlot.label)} (${esc(detectedTz)})</span>
+												</div>
+											` : ''}
+										</div>
+									</div>
+
+									<div class="cf-vstep-item ${state.step >= 4 ? 'is-active' : ''}">
+										<div class="cf-vstep-node">${state.step === 5 ? ICONS.check : '4'}</div>
+										<div class="cf-vstep-body">
+											<p class="cf-vstep-title">Checkout & Confirmation</p>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							<div>
+								<div class="cf-sidebar-receipt-box">
+									<div class="cf-sidebar-price-row">
+										<span>Session (${esc(state.persons)}x)</span>
+										<strong>${money(totals.base)}</strong>
+									</div>
+									${totals.extrasTotal > 0 ? `
+										<div class="cf-sidebar-price-row">
+											<span>Add-Ons (+${totals.extrasDuration}m)</span>
+											<strong>+${money(totals.extrasTotal)}</strong>
+										</div>
+									` : ''}
+									${totals.discount > 0 ? `
+										<div class="cf-sidebar-price-row" style="color:#34d399;">
+											<span>Promo (${esc(state.appliedCoupon.code)})</span>
+											<strong style="color:#34d399;">-${money(totals.discount)}</strong>
+										</div>
+									` : ''}
+									<div class="cf-sidebar-price-total">
+										<span>Total</span>
+										<span class="cf-total-val">${money(totals.total)}</span>
+									</div>
+									${totals.dueNow < totals.total ? `
+										<div class="cf-sidebar-deposit-pill">
+											<span>Deposit Due Now</span>
+											<span>${money(totals.dueNow)}</span>
+										</div>
+									` : ''}
+								</div>
+								<div class="cf-sidebar-credit">
+									<span>By <a href="https://laraibshahzad.com" target="_blank" rel="noopener">Laraib Shahzad</a></span>
+									<span>SSL Encrypted</span>
+								</div>
+							</div>
+						</aside>
+					` : ''}
+
+					<div class="cf-amelia-stage">
+						<div class="cf-stage-topbar">
+							<div class="cf-stage-title-group">
+								${state.step > 1 && state.step < 5 ? `<button type="button" class="cf-icon-back-btn" id="cf-top-back-btn" title="Back">${ICONS.chevronLeft}</button>` : ''}
 								<div>
-									${state.step > 1 ? `<button type="button" class="cf-btn cf-btn-secondary" id="cf-prev-btn">← Back</button>` : ''}
+									<h2 class="cf-stage-heading">${esc(stepMeta.title)}</h2>
+									<p class="cf-stage-subheading">${esc(stepMeta.subtitle)}</p>
+								</div>
+							</div>
+							<span class="cf-step-counter-badge">${state.step < 5 ? `Step ${state.step} of 4` : 'Completed'}</span>
+						</div>
+
+						<div class="cf-stage-body">
+							${stageBodyHtml}
+						</div>
+
+						${state.step < 5 ? `
+							<div class="cf-stage-footer">
+								<div>
+									${state.step > 1 ? `<button type="button" class="cf-btn cf-btn-secondary" id="cf-prev-btn">${ICONS.arrowLeft} Previous Step</button>` : `<span style="font-size:12px;color:var(--cf-text-muted);">Instant confirmation • Free rescheduling</span>`}
 								</div>
 								<div>
-									${state.step < 4 ? `<button type="button" class="cf-btn cf-btn-primary" id="cf-next-btn">Continue →</button>` : ''}
-									${state.step === 4 ? `<button type="button" class="cf-btn cf-btn-primary" id="cf-submit-booking-btn" ${state.submitting ? 'disabled' : ''}>${state.submitting ? 'Confirming...' : `Confirm Booking (${money(totals.dueNow)}) →`}</button>` : ''}
+									${state.step < 4 ? `<button type="button" class="cf-btn cf-btn-primary" id="cf-next-btn">Continue ${ICONS.arrowRight}</button>` : ''}
+									${state.step === 4 ? `<button type="button" class="cf-btn cf-btn-primary" id="cf-submit-booking-btn" ${state.submitting ? 'disabled' : ''}>${state.submitting ? 'Processing Booking...' : `Confirm & Book (${money(totals.dueNow)})`} ${ICONS.arrowRight}</button>` : ''}
 								</div>
 							</div>
 						` : ''}
 					</div>
-					${showSidebar ? `
-						<aside class="cf-wizard-sidebar">
-							<div>
-								<h4 class="cf-summary-heading">Live Booking Summary</h4>
-								<div class="cf-summary-list">
-									<div class="cf-summary-row"><span>Service</span><strong>${esc(srv ? srv.name : '—')}</strong></div>
-									<div class="cf-summary-row"><span>Specialist</span><strong>${esc(staffLabel)}</strong></div>
-									<div class="cf-summary-row"><span>Duration</span><strong>${esc((srv ? Number(srv.duration) : 0) + totals.extrasDuration)} mins</strong></div>
-									<div class="cf-summary-row"><span>Attendees</span><strong>${esc(state.persons)}</strong></div>
-									${state.selectedSlot ? `<div class="cf-summary-row"><span>Date & Time</span><strong>${esc(state.date)}<br/>${esc(state.selectedSlot.label)}</strong></div>` : ''}
-									${totals.extrasTotal > 0 ? `<div class="cf-summary-row"><span>Add-On Extras</span><strong>+${money(totals.extrasTotal)}</strong></div>` : ''}
-									${totals.discount > 0 ? `<div class="cf-summary-row" style="color:var(--cf-success);"><span>Coupon (${esc(state.appliedCoupon.code)})</span><strong>-${money(totals.discount)}</strong></div>` : ''}
-								</div>
-								<div class="cf-summary-divider"></div>
-								<div class="cf-summary-total">
-									<span>Total</span>
-									<span>${money(totals.total)}</span>
-								</div>
-								${totals.dueNow < totals.total ? `
-									<div class="cf-summary-deposit-box">
-										<span>Deposit Due Now</span>
-										<span>${money(totals.dueNow)}</span>
-									</div>
-								` : ''}
-							</div>
-							<div style="font-size:11px;color:var(--cf-text-muted);margin-top:20px;">
-								🔒 Instant confirmation • RFC 5545 Calendar Sync • Self-Service Rescheduling<br/>
-								Crafted by <a href="https://laraibshahzad.com" target="_blank" rel="noopener" style="color:var(--cf-accent-brand);text-decoration:none;font-weight:600;">Laraib Shahzad (laraibshahzad.com)</a>
-							</div>
-						</aside>
-					` : ''}
 				</div>
 			`;
 
@@ -543,6 +827,20 @@
 		}
 
 		function bindWizardEvents() {
+			const srv = getCurrentService();
+			const maxCap = srv ? Math.max(1, Number(srv.max_capacity)) : 1;
+
+			// Jump to completed step via left vertical stepper
+			el.querySelectorAll('[data-jump-step]').forEach((node) => {
+				node.addEventListener('click', () => {
+					const target = parseInt(node.dataset.jumpStep, 10);
+					if (target < state.step && state.step < 5) {
+						state.step = target;
+						render();
+					}
+				});
+			});
+
 			el.querySelectorAll('[data-cat]').forEach((btn) => {
 				btn.addEventListener('click', () => {
 					state.activeCategory = parseInt(btn.dataset.cat, 10);
@@ -554,41 +852,108 @@
 				card.addEventListener('click', () => {
 					state.serviceId = parseInt(card.dataset.selectService, 10);
 					state.selectedExtras = {};
+					state.persons = 1;
 					render();
 				});
 			});
 
-			const empSel = el.querySelector('#cf-emp-select');
-			if (empSel) {
-				empSel.addEventListener('change', () => {
-					state.employeeId = parseInt(empSel.value, 10);
-					render();
-				});
-			}
-
-			const personsInput = el.querySelector('#cf-persons-input');
-			if (personsInput) {
-				personsInput.addEventListener('change', () => {
-					state.persons = Math.max(1, parseInt(personsInput.value || '1', 10));
-					render();
-				});
-			}
-
-			el.querySelectorAll('[data-toggle-extra]').forEach((card) => {
+			el.querySelectorAll('[data-pick-emp]').forEach((card) => {
 				card.addEventListener('click', () => {
-					const id = card.dataset.toggleExtra;
+					state.employeeId = parseInt(card.dataset.pickEmp, 10);
+					render();
+				});
+			});
+
+			// Step 2 guest capacity buttons
+			const gMinus = el.querySelector('#cf-guest-minus');
+			if (gMinus) {
+				gMinus.addEventListener('click', () => {
+					state.persons = Math.max(1, state.persons - 1);
+					render();
+				});
+			}
+			const gPlus = el.querySelector('#cf-guest-plus');
+			if (gPlus) {
+				gPlus.addEventListener('click', () => {
+					state.persons = Math.min(maxCap, state.persons + 1);
+					render();
+				});
+			}
+
+			// Step 2 extra quantity steppers
+			el.querySelectorAll('[data-extra-minus]').forEach((btn) => {
+				btn.addEventListener('click', (e) => {
+					e.stopPropagation();
+					const id = btn.dataset.extraMinus;
+					state.selectedExtras[id] = Math.max(0, Number(state.selectedExtras[id] || 0) - 1);
+					render();
+				});
+			});
+
+			el.querySelectorAll('[data-extra-plus]').forEach((btn) => {
+				btn.addEventListener('click', (e) => {
+					e.stopPropagation();
+					const id = btn.dataset.extraPlus;
+					const maxQ = parseInt(btn.dataset.max || '1', 10);
+					state.selectedExtras[id] = Math.min(maxQ, Number(state.selectedExtras[id] || 0) + 1);
+					render();
+				});
+			});
+
+			el.querySelectorAll('[data-card-extra]').forEach((card) => {
+				card.addEventListener('click', () => {
+					const id = card.dataset.cardExtra;
 					state.selectedExtras[id] = state.selectedExtras[id] ? 0 : 1;
 					render();
 				});
 			});
 
-			const datePicker = el.querySelector('#cf-date-picker');
-			if (datePicker) {
-				datePicker.addEventListener('change', () => {
-					state.date = datePicker.value;
-					fetchSlotsForDate();
+			// Step 3 Visual Month Calendar navigation & day selection
+			const calPrev = el.querySelector('#cf-cal-prev');
+			if (calPrev) {
+				calPrev.addEventListener('click', () => {
+					state.calMonth -= 1;
+					if (state.calMonth < 0) {
+						state.calMonth = 11;
+						state.calYear -= 1;
+					}
+					render();
 				});
 			}
+
+			const calNext = el.querySelector('#cf-cal-next');
+			if (calNext) {
+				calNext.addEventListener('click', () => {
+					state.calMonth += 1;
+					if (state.calMonth > 11) {
+						state.calMonth = 0;
+						state.calYear += 1;
+					}
+					render();
+				});
+			}
+
+			el.querySelectorAll('[data-pick-date]').forEach((dayBtn) => {
+				dayBtn.addEventListener('click', () => {
+					state.date = dayBtn.dataset.pickDate;
+					fetchSlotsForDate();
+				});
+			});
+
+			el.querySelectorAll('[data-period]').forEach((pBtn) => {
+				pBtn.addEventListener('click', () => {
+					state.periodFilter = pBtn.dataset.period;
+					render();
+				});
+			});
+
+			el.querySelectorAll('[data-slot-time]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const t = btn.dataset.slotTime;
+					state.selectedSlot = state.slots.find((s) => s.time === t) || null;
+					render();
+				});
+			});
 
 			const recToggle = el.querySelector('#cf-recurring-toggle');
 			if (recToggle) {
@@ -612,14 +977,6 @@
 				});
 			}
 
-			el.querySelectorAll('[data-slot-time]').forEach((btn) => {
-				btn.addEventListener('click', () => {
-					const t = btn.dataset.slotTime;
-					state.selectedSlot = state.slots.find((s) => s.time === t) || null;
-					render();
-				});
-			});
-
 			const wlBtn = el.querySelector('#cf-join-waitlist-btn');
 			if (wlBtn) {
 				wlBtn.addEventListener('click', async () => {
@@ -640,7 +997,7 @@
 				});
 			}
 
-			// Step 4 bindings
+			// Step 4 customer fields & 1-click coupon chips
 			['fname', 'lname', 'email', 'phone'].forEach((k) => {
 				const inp = el.querySelector('#cf-cust-' + k);
 				if (inp) {
@@ -664,21 +1021,32 @@
 				});
 			}
 
+			async function triggerCouponCheck(codeToValidate) {
+				state.couponInput = codeToValidate;
+				const totals = calculateTotals();
+				try {
+					const res = await apiFetch('/coupons/validate', {
+						method: 'POST',
+						body: JSON.stringify({ code: codeToValidate, subtotal: totals.subtotal }),
+					});
+					state.appliedCoupon = res;
+					state.errorMsg = res.valid ? '' : res.message;
+				} catch (e) {
+					state.errorMsg = e.message;
+				}
+				render();
+			}
+
+			el.querySelectorAll('[data-quick-coupon]').forEach((chip) => {
+				chip.addEventListener('click', () => {
+					triggerCouponCheck(chip.dataset.quickCoupon);
+				});
+			});
+
 			const applyCouponBtn = el.querySelector('#cf-apply-coupon-btn');
 			if (applyCouponBtn) {
-				applyCouponBtn.addEventListener('click', async () => {
-					const totals = calculateTotals();
-					try {
-						const res = await apiFetch('/coupons/validate', {
-							method: 'POST',
-							body: JSON.stringify({ code: state.couponInput, subtotal: totals.subtotal }),
-						});
-						state.appliedCoupon = res;
-						state.errorMsg = res.valid ? '' : res.message;
-					} catch (e) {
-						state.errorMsg = e.message;
-					}
-					render();
+				applyCouponBtn.addEventListener('click', () => {
+					triggerCouponCheck(state.couponInput);
 				});
 			}
 
@@ -696,20 +1064,20 @@
 				});
 			});
 
+			const goBack = () => {
+				state.step = Math.max(1, state.step - 1);
+				render();
+			};
+
 			const prevBtn = el.querySelector('#cf-prev-btn');
-			if (prevBtn) {
-				prevBtn.addEventListener('click', () => {
-					state.step = Math.max(1, state.step - 1);
-					render();
-				});
-			}
+			if (prevBtn) prevBtn.addEventListener('click', goBack);
+			const topBackBtn = el.querySelector('#cf-top-back-btn');
+			if (topBackBtn) topBackBtn.addEventListener('click', goBack);
 
 			const nextBtn = el.querySelector('#cf-next-btn');
 			if (nextBtn) {
 				nextBtn.addEventListener('click', () => {
-					if (state.step === 3 && !state.selectedSlot) {
-						return;
-					}
+					if (state.step === 3 && !state.selectedSlot) return;
 					state.step += 1;
 					if (state.step === 3) {
 						fetchSlotsForDate();
@@ -723,7 +1091,7 @@
 			if (submitBtn) {
 				submitBtn.addEventListener('click', async () => {
 					if (!state.customer.first_name || !state.customer.email) {
-						state.errorMsg = 'Please enter your First Name and Email Address.';
+						state.errorMsg = 'Please enter your First Name and Email Address to complete your booking.';
 						render();
 						return;
 					}
@@ -771,7 +1139,7 @@
 			const simPayBtn = el.querySelector('#cf-sim-pay-btn');
 			if (simPayBtn && state.receipt) {
 				simPayBtn.addEventListener('click', async () => {
-					simPayBtn.textContent = 'Processing Payment...';
+					simPayBtn.textContent = 'Verifying Transaction...';
 					await apiFetch('/payments/simulate-complete', {
 						method: 'POST',
 						body: JSON.stringify({
@@ -779,7 +1147,7 @@
 							gateway: state.receipt.payment_method,
 						}),
 					});
-					simPayBtn.textContent = '✓ Payment Captured & Verified!';
+					simPayBtn.innerHTML = `${ICONS.check} Payment Captured & Verified`;
 					simPayBtn.disabled = true;
 				});
 			}
@@ -805,12 +1173,13 @@
 	}
 
 	// =========================================================================
-	// 2. FILTERABLE SERVICE CATALOG GRID
+	// 2. AMELIA 2.0 SERVICE CATALOG GRID WITH AVATAR STACKS
 	// =========================================================================
 	async function mountServiceCatalog(el) {
 		const catalog = await apiFetch('/catalog');
 		const services = catalog.services || [];
 		const categories = catalog.categories || [];
+		const employees = catalog.employees || [];
 		let activeCat = parseInt(el.dataset.cfCategory || '0', 10);
 		let searchQuery = '';
 
@@ -823,34 +1192,49 @@
 
 			el.innerHTML = `
 				<div>
-					<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
+					<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px;">
 						<div class="cf-filter-tabs" style="margin-bottom:0;">
-							<button type="button" class="cf-tab-btn ${activeCat === 0 ? 'is-active' : ''}" data-cat="0">All Services</button>
+							<button type="button" class="cf-tab-btn ${activeCat === 0 ? 'is-active' : ''}" data-cat="0">All Services (${services.length})</button>
 							${categories.map((c) => `
-								<button type="button" class="cf-tab-btn ${activeCat === Number(c.id) ? 'is-active' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>
+								<button type="button" class="cf-tab-btn ${activeCat === Number(c.id) ? 'is-active' : ''}" data-cat="${esc(c.id)}">
+									<span class="cf-cat-dot" style="background:${esc(c.color || '#4f46e5')};"></span>
+									${esc(c.name)}
+								</button>
 							`).join('')}
 						</div>
-						<input type="search" class="cf-input" id="cf-catalog-search" value="${esc(searchQuery)}" placeholder="Search services..." style="max-width:240px;" />
+						<input type="search" class="cf-input" id="cf-catalog-search" value="${esc(searchQuery)}" placeholder="Search services or treatments..." style="max-width:260px;" />
 					</div>
 					<div class="cf-catalog-grid">
-						${filtered.map((s) => `
-							<div class="cf-catalog-card">
-								<div>
-									<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-										<h3 class="cf-card-title" style="font-size:16px;">${esc(s.name)}</h3>
-										<span class="cf-card-price">${money(s.price)}</span>
+						${filtered.map((s) => {
+							const catObj = categories.find((c) => Number(c.id) === Number(s.category_id));
+							return `
+								<div class="cf-catalog-card">
+									<div class="cf-catalog-color-bar" style="background:${esc(s.color || '#4f46e5')};"></div>
+									<div>
+										<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+											<span class="cf-meta-pill">${esc(catObj ? catObj.name : 'Service')}</span>
+											<span class="cf-card-price">${money(s.price)}</span>
+										</div>
+										<h3 class="cf-card-title" style="font-size:17px;margin-bottom:6px;">${esc(s.name)}</h3>
+										<p class="cf-card-desc">${esc(s.description)}</p>
+										<div class="cf-card-meta">
+											<span class="cf-meta-pill">${ICONS.clock} ${esc(s.duration)} mins</span>
+											${s.deposit_type !== 'none' ? `<span class="cf-meta-pill is-deposit">Deposit Option</span>` : ''}
+										</div>
 									</div>
-									<p class="cf-card-desc" style="margin:8px 0 14px 0;">${esc(s.description)}</p>
-									<div class="cf-card-meta">
-										<span class="cf-badge">⏱ ${esc(s.duration)} mins</span>
-										${s.deposit_type !== 'none' ? `<span class="cf-badge cf-badge-deposit">Deposit Available</span>` : ''}
+									<div style="padding-top:14px;border-top:1px solid var(--cf-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+										<div class="cf-avatar-stack" title="Assigned Specialists">
+											${employees.slice(0, 3).map((e, i) => `
+												<span class="cf-avatar" style="background:${esc(e.badge_color || AVATAR_COLORS[i])};">${esc(initials(e.first_name, e.last_name))}</span>
+											`).join('')}
+										</div>
+										<button type="button" class="cf-btn cf-btn-primary" data-book-srv="${esc(s.id)}" style="padding:9px 16px;">Schedule ${ICONS.arrowRight}</button>
 									</div>
 								</div>
-								<button type="button" class="cf-btn cf-btn-primary" data-book-srv="${esc(s.id)}" style="width:100%;">Book This Service →</button>
-							</div>
-						`).join('')}
+							`;
+						}).join('')}
 					</div>
-					<div id="cf-catalog-drawer" style="margin-top:24px;"></div>
+					<div id="cf-catalog-drawer" style="margin-top:28px;"></div>
 				</div>
 			`;
 
@@ -874,7 +1258,6 @@
 					const drawer = el.querySelector('#cf-catalog-drawer');
 					drawer.dataset.cfService = btn.dataset.bookSrv;
 					drawer.dataset.cfSidebar = 'yes';
-					drawer.dataset.cfTitle = 'Complete Your Booking';
 					mountBookingWizard(drawer);
 					drawer.scrollIntoView({ behavior: 'smooth' });
 				});
@@ -885,7 +1268,7 @@
 	}
 
 	// =========================================================================
-	// 3. EVENTS & WORKSHOPS CALENDAR
+	// 3. AMELIA 2.0 EVENTS & WORKSHOPS CALENDAR WITH EDITORIAL DATE LEAFS
 	// =========================================================================
 	async function mountEventsCalendar(el) {
 		const data = await apiFetch('/events');
@@ -901,30 +1284,40 @@
 						const booked = Number(ev.booked_count);
 						const remaining = Math.max(0, max - booked);
 						const pct = Math.min(100, Math.round((booked / max) * 100));
+						const leaf = parseDateLead(ev.event_date);
 						return `
 							<div class="cf-catalog-card">
+								<div class="cf-catalog-color-bar" style="background:${esc(ev.color || '#4f46e5')};"></div>
 								<div>
-									<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-										<span class="cf-badge">📅 ${esc(ev.event_date)} • ${esc(ev.start_time.slice(0, 5))}</span>
-										<span class="cf-card-price">${money(ev.price)}</span>
+									<div class="cf-event-header-row">
+										<div class="cf-date-leaf">
+											<span class="cf-date-leaf-month">${esc(leaf.month)}</span>
+											<span class="cf-date-leaf-day">${esc(leaf.day)}</span>
+										</div>
+										<div style="flex:1;">
+											<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+												<span class="cf-meta-pill">${ICONS.clock} ${esc(ev.start_time.slice(0, 5))} – ${esc(ev.end_time.slice(0, 5))}</span>
+												<span class="cf-card-price">${money(ev.price)}</span>
+											</div>
+											<h3 class="cf-card-title" style="font-size:16.5px;">${esc(ev.title)}</h3>
+										</div>
 									</div>
-									<h3 class="cf-card-title" style="font-size:17px;">${esc(ev.title)}</h3>
-									<p class="cf-card-desc" style="margin:6px 0 12px 0;">${esc(ev.description)}</p>
+									<p class="cf-card-desc" style="margin:12px 0;">${esc(ev.description)}</p>
 									<div class="cf-progress-track"><div class="cf-progress-fill" style="width:${pct}%;"></div></div>
-									<div class="cf-card-meta">
-										<span>${remaining} of ${max} seats remaining</span>
-										${ev.location_name ? `<span>• 📍 ${esc(ev.location_name)}</span>` : ''}
+									<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--cf-text-secondary);font-weight:600;">
+										<span>${remaining} of ${max} seats available</span>
+										${ev.location_name ? `<span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.mapPin} ${esc(ev.location_name)}</span>` : ''}
 									</div>
 								</div>
 								${activeEventId === Number(ev.id) ? `
-									<div style="padding-top:12px;border-top:1px solid var(--cf-border);display:flex;flex-direction:column;gap:8px;">
-										<input type="text" class="cf-input" id="cf-ev-name" placeholder="Your Full Name *" />
-										<input type="email" class="cf-input" id="cf-ev-email" placeholder="Your Email *" />
-										<button type="button" class="cf-btn cf-btn-primary" id="cf-confirm-ev-btn" data-id="${esc(ev.id)}">Confirm Ticket (${money(ev.price)})</button>
+									<div style="padding-top:14px;border-top:1px solid var(--cf-border);display:flex;flex-direction:column;gap:8px;">
+										<input type="text" class="cf-input" id="cf-ev-name" placeholder="Attendee Full Name *" />
+										<input type="email" class="cf-input" id="cf-ev-email" placeholder="Attendee Email Address *" />
+										<button type="button" class="cf-btn cf-btn-primary" id="cf-confirm-ev-btn" data-id="${esc(ev.id)}">Confirm Seat Pass (${money(ev.price)}) ${ICONS.arrowRight}</button>
 									</div>
 								` : `
 									<button type="button" class="cf-btn cf-btn-primary" data-open-ev="${esc(ev.id)}" ${remaining === 0 ? 'disabled' : ''}>
-										${remaining === 0 ? 'Sold Out' : 'Reserve Seat →'}
+										${remaining === 0 ? 'Workshop Sold Out' : 'Reserve Workshop Seat'} ${ICONS.arrowRight}
 									</button>
 								`}
 							</div>
@@ -932,10 +1325,10 @@
 					}).join('')}
 				</div>
 				${ticketReceipt ? `
-					<div class="cf-select-card is-selected" style="margin-top:18px;">
+					<div class="cf-service-card is-selected" style="margin-top:20px;">
 						<div>
-							<h4 class="cf-card-title">✓ Event Ticket Reserved (${esc(ticketReceipt.ticket_code)})</h4>
-							<p class="cf-card-desc">${esc(ticketReceipt.event_title)} on ${esc(ticketReceipt.event_date)}</p>
+							<h4 class="cf-card-title">${ICONS.check} Event Pass Confirmed — Reference ${esc(ticketReceipt.ticket_code)}</h4>
+							<p class="cf-card-desc" style="margin:0;">${esc(ticketReceipt.event_title)} on ${esc(formatReadableDate(ticketReceipt.event_date))}</p>
 						</div>
 					</div>
 				` : ''}
@@ -972,34 +1365,57 @@
 	// 4. CUSTOMER SELF-SERVICE PORTAL
 	// =========================================================================
 	function mountCustomerPortal(el) {
-		let appointments = [];
+		let appointments = null;
 		let error = '';
 		let message = '';
 
+		async function loadDefaultBookings(email, code) {
+			error = '';
+			try {
+				const res = await apiFetch('/portal/customer', {
+					method: 'POST',
+					body: JSON.stringify({ email, booking_code: code }),
+				});
+				appointments = res.appointments || [];
+			} catch (e) {
+				error = e.message;
+				appointments = [];
+			}
+			render();
+		}
+
 		function render() {
 			el.innerHTML = `
-				<div class="cf-wizard-shell cf-no-sidebar" style="padding:28px;">
-					<h3 style="margin:0 0 6px 0;font-size:19px;">Customer Self-Service Booking Portal</h3>
-					<p style="margin:0 0 18px 0;font-size:13px;color:var(--cf-text-secondary);">Enter your email address and optional Booking Code (e.g., CF-100241) to reschedule, cancel, or export to your calendar.</p>
-					<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
-						<input type="email" class="cf-input" id="cf-p-email" placeholder="daniel.mercer@example.com" style="flex:1;min-width:200px;" />
-						<input type="text" class="cf-input" id="cf-p-code" placeholder="Booking Code (Optional)" style="max-width:200px;" />
-						<button type="button" class="cf-btn cf-btn-primary" id="cf-p-lookup-btn">Find My Bookings</button>
+				<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;">
+					<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:20px;">
+						<div>
+							<h3 style="margin:0 0 4px 0;font-size:20px;font-weight:800;">Customer Self-Service Booking Portal</h3>
+							<p style="margin:0;font-size:13.5px;color:var(--cf-text-secondary);">Look up your appointments by email or reference code to reschedule, cancel, or export to your calendar.</p>
+						</div>
 					</div>
-					${error ? `<div style="padding:10px;background:var(--cf-danger-soft);color:var(--cf-danger);border-radius:8px;font-size:13px;margin-bottom:14px;">${esc(error)}</div>` : ''}
-					${message ? `<div style="padding:10px;background:var(--cf-success-soft);color:var(--cf-success);border-radius:8px;font-size:13px;margin-bottom:14px;">${esc(message)}</div>` : ''}
-					<div class="cf-card-list">
-						${appointments.map((a) => `
-							<div class="cf-select-card" style="cursor:default;flex-wrap:wrap;">
+					<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;padding:16px;background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:12px;">
+						<input type="email" class="cf-input" id="cf-p-email" value="daniel.mercer@example.com" placeholder="daniel.mercer@example.com" style="flex:1;min-width:220px;" />
+						<input type="text" class="cf-input" id="cf-p-code" placeholder="Booking Code (e.g. CF-100241)" style="max-width:220px;" />
+						<button type="button" class="cf-btn cf-btn-primary" id="cf-p-lookup-btn">Look Up Bookings ${ICONS.arrowRight}</button>
+					</div>
+					${error ? `<div style="padding:12px;background:var(--cf-danger-soft);color:var(--cf-danger);border-radius:10px;font-size:13px;margin-bottom:14px;">${esc(error)}</div>` : ''}
+					${message ? `<div style="padding:12px;background:var(--cf-success-soft);color:var(--cf-success);border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px;">${ICONS.check} ${esc(message)}</div>` : ''}
+					<div class="cf-service-grid">
+						${(appointments || []).map((a) => `
+							<div class="cf-service-card" style="cursor:default;flex-wrap:wrap;">
 								<div>
-									<h4 class="cf-card-title">${esc(a.service_name)} <span class="cf-badge">${esc(a.booking_code)}</span> <span class="cf-badge">${esc(a.status)}</span></h4>
-									<p class="cf-card-desc">📅 ${esc(a.booking_date)} at ${esc(a.start_time.slice(0, 5))} with ${esc(a.employee_name)}</p>
+									<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+										<span class="cf-meta-pill" style="font-family:'JetBrains Mono',monospace;">${esc(a.booking_code)}</span>
+										<span class="cf-meta-pill ${a.status === 'confirmed' ? 'is-success' : ''}">${esc(a.status)}</span>
+									</div>
+									<h4 class="cf-card-title">${esc(a.service_name)}</h4>
+									<p class="cf-card-desc" style="margin:0;">${ICONS.calendar} ${esc(formatReadableDate(a.booking_date))} at <strong>${esc(a.start_time.slice(0, 5))}</strong> • Specialist: <strong>${esc(a.employee_name)}</strong></p>
 								</div>
 								<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-									<input type="date" class="cf-input" id="cf-resched-date-${esc(a.id)}" value="${esc(a.booking_date)}" style="width:145px;padding:6px 8px;font-size:12px;" />
-									<input type="time" class="cf-input" id="cf-resched-time-${esc(a.id)}" value="11:00" style="width:110px;padding:6px 8px;font-size:12px;" />
-									<button type="button" class="cf-btn cf-btn-secondary" data-resched="${esc(a.manage_token)}" data-id="${esc(a.id)}" style="font-size:12px;padding:7px 12px;">Reschedule</button>
-									${a.status !== 'cancelled' ? `<button type="button" class="cf-btn cf-btn-danger" data-cancel="${esc(a.manage_token)}" style="font-size:12px;padding:7px 12px;">Cancel</button>` : ''}
+									<input type="date" class="cf-input" id="cf-resched-date-${esc(a.id)}" value="${esc(a.booking_date)}" style="width:148px;padding:7px 10px;font-size:12px;" />
+									<input type="time" class="cf-input" id="cf-resched-time-${esc(a.id)}" value="11:00" style="width:110px;padding:7px 10px;font-size:12px;" />
+									<button type="button" class="cf-btn cf-btn-secondary" data-resched="${esc(a.manage_token)}" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;">Reschedule</button>
+									${a.status !== 'cancelled' ? `<button type="button" class="cf-btn cf-btn-danger" data-cancel="${esc(a.manage_token)}" style="font-size:12px;padding:8px 13px;">Cancel Slot</button>` : ''}
 								</div>
 							</div>
 						`).join('')}
@@ -1009,22 +1425,10 @@
 
 			const lookupBtn = el.querySelector('#cf-p-lookup-btn');
 			if (lookupBtn) {
-				lookupBtn.addEventListener('click', async () => {
+				lookupBtn.addEventListener('click', () => {
 					const email = (el.querySelector('#cf-p-email') || {}).value || '';
 					const code = (el.querySelector('#cf-p-code') || {}).value || '';
-					error = '';
-					message = '';
-					try {
-						const res = await apiFetch('/portal/customer', {
-							method: 'POST',
-							body: JSON.stringify({ email, booking_code: code }),
-						});
-						appointments = res.appointments || [];
-					} catch (e) {
-						error = e.message;
-						appointments = [];
-					}
-					render();
+					loadDefaultBookings(email, code);
 				});
 			}
 
@@ -1067,7 +1471,7 @@
 			});
 		}
 
-		render();
+		loadDefaultBookings('daniel.mercer@example.com', '');
 	}
 
 	// =========================================================================
@@ -1081,23 +1485,31 @@
 			const list = data.appointments || [];
 
 			el.innerHTML = `
-				<div class="cf-wizard-shell cf-no-sidebar" style="padding:28px;">
-					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
-						<div>
-							<h3 style="margin:0;font-size:18px;">Staff Schedule Portal — ${esc(emp.first_name)} ${esc(emp.last_name)}</h3>
-							<p style="margin:2px 0 0 0;font-size:13px;color:var(--cf-text-secondary);">${esc(emp.title || '')}</p>
+				<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;">
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:12px;">
+						<div style="display:flex;align-items:center;gap:12px;">
+							<div class="cf-avatar" style="width:46px;height:46px;background:#4f46e5;">${esc(initials(emp.first_name, emp.last_name))}</div>
+							<div>
+								<h3 style="margin:0;font-size:19px;font-weight:800;">Specialist Front-End Portal — ${esc(emp.first_name)} ${esc(emp.last_name)}</h3>
+								<p style="margin:2px 0 0 0;font-size:13px;color:var(--cf-text-secondary);">${esc(emp.title || '')} • Manage attendance without WP-Admin access</p>
+							</div>
 						</div>
 					</div>
-					<div class="cf-card-list">
+					<div class="cf-service-grid">
 						${list.map((a) => `
-							<div class="cf-select-card" style="cursor:default;">
+							<div class="cf-service-card" style="cursor:default;">
 								<div>
-									<h4 class="cf-card-title">${esc(a.booking_date)} • ${esc(a.start_time.slice(0, 5))} — ${esc(a.service_name)}</h4>
-									<p class="cf-card-desc">Client: <strong>${esc(a.customer_name)}</strong> (${esc(a.customer_email)}) • Status: <strong>${esc(a.status)}</strong></p>
+									<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+										<span class="cf-meta-pill">${ICONS.calendar} ${esc(formatReadableDate(a.booking_date))}</span>
+										<span class="cf-meta-pill">${ICONS.clock} ${esc(a.start_time.slice(0, 5))}</span>
+										<span class="cf-meta-pill ${a.status === 'completed' || a.status === 'confirmed' ? 'is-success' : ''}">${esc(a.status)}</span>
+									</div>
+									<h4 class="cf-card-title">${esc(a.service_name)}</h4>
+									<p class="cf-card-desc" style="margin:0;">Client: <strong>${esc(a.customer_name)}</strong> (${esc(a.customer_email)})</p>
 								</div>
-								<div style="display:flex;gap:6px;">
-									<button type="button" class="cf-btn cf-btn-secondary" data-staff-status="completed" data-id="${esc(a.id)}" style="font-size:12px;padding:6px 10px;">Mark Completed</button>
-									<button type="button" class="cf-btn cf-btn-danger" data-staff-status="no_show" data-id="${esc(a.id)}" style="font-size:12px;padding:6px 10px;">No-Show</button>
+								<div style="display:flex;gap:8px;align-items:center;">
+									<button type="button" class="cf-btn cf-btn-secondary" data-staff-status="completed" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;">${ICONS.check} Mark Completed</button>
+									<button type="button" class="cf-btn cf-btn-danger" data-staff-status="no_show" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;">Mark No-Show</button>
 								</div>
 							</div>
 						`).join('')}

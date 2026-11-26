@@ -6,22 +6,26 @@
 	<title>ChronoForge Booking — Enterprise WordPress Booking Plugin by Laraib Shahzad (laraibshahzad.com)</title>
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+	<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 	<link rel="stylesheet" href="./assets/css/cf-public.css" />
 	<link rel="stylesheet" href="./assets/css/cf-admin.css" />
 	<style>
 		body {
 			margin: 0;
-			background: #f8fafc;
+			background: #f1f5f9;
+			background-image:
+				radial-gradient(at 15% 0%, rgba(79, 70, 229, 0.06) 0px, transparent 50%),
+				radial-gradient(at 85% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 50%);
 			color: #0f172a;
-			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+			font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 			-webkit-font-smoothing: antialiased;
 		}
 		.showcase-nav {
-			background: #0b0f19;
+			background: rgba(11, 17, 32, 0.94);
+			backdrop-filter: blur(12px);
 			color: #ffffff;
-			border-bottom: 1px solid #1e293b;
-			padding: 14px 24px;
+			border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+			padding: 13px 24px;
 			position: sticky;
 			top: 0;
 			z-index: 100;
@@ -38,82 +42,132 @@
 		.showcase-brand {
 			display: flex;
 			align-items: center;
-			gap: 12px;
+			gap: 11px;
 		}
-		.showcase-brand-badge {
-			background: #2563eb;
+		.showcase-logo-mark {
+			width: 32px;
+			height: 32px;
+			border-radius: 9px;
+			background: #4f46e5;
 			color: #ffffff;
-			font-weight: 700;
-			font-size: 13px;
-			padding: 5px 10px;
-			border-radius: 7px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45);
 		}
 		.showcase-brand-title {
-			font-weight: 700;
-			font-size: 16px;
+			font-weight: 800;
+			font-size: 15.5px;
 			letter-spacing: -0.02em;
 		}
 		.showcase-author-link {
 			font-size: 12px;
-			color: #93c5fd;
+			color: #a5b4fc;
 			text-decoration: none;
-			border: 1px solid rgba(147, 197, 253, 0.3);
-			padding: 3px 10px;
+			border: 1px solid rgba(165, 180, 252, 0.25);
+			background: rgba(79, 70, 229, 0.14);
+			padding: 4px 11px;
 			border-radius: 999px;
+			font-weight: 600;
+			transition: all 140ms ease;
 		}
 		.showcase-author-link:hover {
-			background: rgba(147, 197, 253, 0.12);
+			background: rgba(79, 70, 229, 0.28);
+			color: #ffffff;
 		}
 		.showcase-switcher {
 			display: flex;
-			gap: 6px;
+			background: rgba(255, 255, 255, 0.05);
+			padding: 4px;
+			border-radius: 11px;
+			border: 1px solid rgba(255, 255, 255, 0.08);
+			gap: 4px;
 			flex-wrap: wrap;
 		}
 		.showcase-tab {
 			padding: 7px 13px;
 			border-radius: 8px;
-			border: 1px solid #1e293b;
-			background: #111827;
-			color: #cbd5e1;
-			font-size: 12px;
+			border: none;
+			background: transparent;
+			color: #94a3b8;
+			font-size: 12.5px;
 			font-weight: 600;
 			cursor: pointer;
-			transition: all 0.14s ease;
+			transition: all 140ms ease;
+			font-family: inherit;
 		}
 		.showcase-tab:hover {
 			color: #ffffff;
-			border-color: #334155;
 		}
 		.showcase-tab.is-active {
-			background: #2563eb;
-			border-color: #2563eb;
+			background: #4f46e5;
 			color: #ffffff;
+			box-shadow: 0 2px 8px rgba(79, 70, 229, 0.4);
 		}
-		.showcase-hero {
-			max-width: 1240px;
-			margin: 28px auto 12px auto;
-			padding: 0 24px;
+		/* Live Amelia 2.0 / Elementor Theme Customizer Ribbon */
+		.showcase-customizer-bar {
+			max-width: 1120px;
+			margin: 22px auto 0 auto;
+			padding: 12px 20px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
 			display: flex;
-			align-items: flex-end;
+			align-items: center;
 			justify-content: space-between;
-			gap: 20px;
+			gap: 16px;
+			flex-wrap: wrap;
+			box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+		}
+		.customizer-group {
+			display: flex;
+			align-items: center;
+			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.showcase-hero h1 {
-			margin: 0 0 6px 0;
-			font-size: 26px;
+		.customizer-label {
+			font-size: 11.5px;
 			font-weight: 700;
-			letter-spacing: -0.03em;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			color: #64748b;
+			display: flex;
+			align-items: center;
+			gap: 6px;
 		}
-		.showcase-hero p {
-			margin: 0;
-			font-size: 14px;
+		.swatch-btn {
+			width: 24px;
+			height: 24px;
+			border-radius: 50%;
+			border: 2px solid #ffffff;
+			box-shadow: 0 0 0 1px #cbd5e1;
+			cursor: pointer;
+			transition: transform 140ms ease;
+		}
+		.swatch-btn:hover,
+		.swatch-btn.is-active {
+			transform: scale(1.18);
+			box-shadow: 0 0 0 2px #0f172a;
+		}
+		.radius-pill {
+			padding: 4px 10px;
+			border-radius: 7px;
+			border: 1px solid #e2e8f0;
+			background: #f8fafc;
+			font-size: 11.5px;
+			font-weight: 600;
 			color: #475569;
+			cursor: pointer;
+		}
+		.radius-pill.is-active {
+			background: #0f172a;
+			color: #ffffff;
+			border-color: #0f172a;
 		}
 		.showcase-stage {
 			max-width: 1240px;
 			margin: 0 auto 60px auto;
-			padding: 0 24px;
+			padding: 0 20px;
 		}
 		.showcase-pane {
 			display: none;
@@ -130,8 +184,8 @@
 			color: #475569;
 		}
 		.showcase-footer a {
-			color: #2563eb;
-			font-weight: 600;
+			color: #4f46e5;
+			font-weight: 700;
 			text-decoration: none;
 		}
 	</style>
@@ -140,38 +194,54 @@
 	<header class="showcase-nav">
 		<div class="showcase-nav-inner">
 			<div class="showcase-brand">
-				<span class="showcase-brand-badge">⚡ ChronoForge v1.0</span>
-				<span class="showcase-brand-title">WordPress Booking & Elementor Plugin</span>
+				<span class="showcase-logo-mark">
+					<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+				</span>
+				<span class="showcase-brand-title">ChronoForge Booking</span>
 				<a href="https://laraibshahzad.com" target="_blank" rel="noopener" class="showcase-author-link">
-					Author: Laraib Shahzad (laraibshahzad.com) ↗
+					By Laraib Shahzad (laraibshahzad.com)
 				</a>
 			</div>
 			<div class="showcase-switcher">
-				<button type="button" class="showcase-tab is-active" data-pane="pane-wizard">1. Booking Wizard</button>
-				<button type="button" class="showcase-tab" data-pane="pane-catalog">2. Service Catalog</button>
-				<button type="button" class="showcase-tab" data-pane="pane-events">3. Events Calendar</button>
-				<button type="button" class="showcase-tab" data-pane="pane-portal">4. Customer Portal</button>
-				<button type="button" class="showcase-tab" data-pane="pane-staff">5. Staff Portal</button>
-				<button type="button" class="showcase-tab" data-pane="pane-admin">6. WP-Admin Command Center</button>
+				<button type="button" class="showcase-tab is-active" data-pane="pane-wizard">Step-by-Step Wizard</button>
+				<button type="button" class="showcase-tab" data-pane="pane-catalog">Service Catalog</button>
+				<button type="button" class="showcase-tab" data-pane="pane-events">Events Calendar</button>
+				<button type="button" class="showcase-tab" data-pane="pane-portal">Customer Portal</button>
+				<button type="button" class="showcase-tab" data-pane="pane-staff">Specialist Portal</button>
+				<button type="button" class="showcase-tab" data-pane="pane-admin">WP-Admin Command Center</button>
 			</div>
 		</div>
 	</header>
 
-	<section class="showcase-hero">
-		<div>
-			<h1>ChronoForge Booking — Live Interactive Showcase</h1>
-			<p>Outclasses Amelia Elite & Calendly • Elementor Native • Direct Stripe & PayPal REST Checkout • Crafted by <a href="https://laraibshahzad.com" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;text-decoration:none;">Laraib Shahzad (laraibshahzad.com)</a></p>
+	<!-- Live Elementor & Amelia 2.0 Visual Style Customizer Bar -->
+	<div class="showcase-customizer-bar">
+		<div class="customizer-group">
+			<span class="customizer-label">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+				Live Elementor Brand Accent:
+			</span>
+			<button type="button" class="swatch-btn is-active" style="background:#4f46e5;" data-accent="#4f46e5" data-soft="#eef2ff" data-ring="rgba(79,70,229,0.18)" title="Indigo Studio"></button>
+			<button type="button" class="swatch-btn" style="background:#2563eb;" data-accent="#2563eb" data-soft="#eff6ff" data-ring="rgba(37,99,235,0.18)" title="Royal Cobalt"></button>
+			<button type="button" class="swatch-btn" style="background:#059669;" data-accent="#059669" data-soft="#ecfdf5" data-ring="rgba(5,150,105,0.18)" title="Emerald Clinic"></button>
+			<button type="button" class="swatch-btn" style="background:#e11d48;" data-accent="#e11d48" data-soft="#fff1f2" data-ring="rgba(225,29,72,0.18)" title="Rose Atelier"></button>
+			<button type="button" class="swatch-btn" style="background:#0f172a;" data-accent="#0f172a" data-soft="#f1f5f9" data-ring="rgba(15,23,42,0.16)" title="Obsidian Minimal"></button>
 		</div>
-		<div style="display:flex;gap:10px;align-items:center;">
-			<a href="https://github.com/Laraibshah297/chronoforge-booking" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">⭐ View GitHub Repo</a>
-			<a href="https://laraibshahzad.com" target="_blank" rel="noopener" class="cf-btn cf-btn-primary">🌐 Visit Laraibshahzad.com</a>
+		<div class="customizer-group">
+			<span class="customizer-label">Corner Geometry:</span>
+			<button type="button" class="radius-pill" data-radius="8px">Sharp (8px)</button>
+			<button type="button" class="radius-pill is-active" data-radius="16px">Modern (16px)</button>
+			<button type="button" class="radius-pill" data-radius="24px">Soft (24px)</button>
 		</div>
-	</section>
+		<div class="customizer-group">
+			<a href="https://github.com/Laraibshah297/chronoforge-booking" target="_blank" rel="noopener" style="font-size:12.5px;font-weight:700;color:#0f172a;text-decoration:none;">GitHub Source ↗</a>
+			<a href="https://laraibshahzad.com" target="_blank" rel="noopener" style="font-size:12.5px;font-weight:700;color:#4f46e5;text-decoration:none;">Laraibshahzad.com ↗</a>
+		</div>
+	</div>
 
 	<main class="showcase-stage">
-		<!-- 1. Split-Pane Step-by-Step Booking Wizard -->
+		<!-- 1. Amelia 2.0 Signature Step-by-Step Booking Wizard -->
 		<div id="pane-wizard" class="showcase-pane is-active">
-			<div class="cf-root cf-wizard-mount" data-cf-view="wizard" data-cf-sidebar="yes" data-cf-title="Schedule Your Appointment"></div>
+			<div class="cf-root cf-wizard-mount" data-cf-view="wizard" data-cf-sidebar="yes"></div>
 		</div>
 
 		<!-- 2. Filterable Service Catalog Grid -->
@@ -196,7 +266,7 @@
 
 		<!-- 6. Full Back-Office WP-Admin Command Center SPA -->
 		<div id="pane-admin" class="showcase-pane">
-			<div class="cf-admin-wrap" style="margin:24px 0;">
+			<div class="cf-admin-wrap" style="margin:20px auto;max-width:1180px;">
 				<div id="chronoforge-admin-app" data-initial-tab="dashboard"></div>
 			</div>
 		</div>
@@ -210,6 +280,7 @@
 	<script src="./assets/js/cf-public.js"></script>
 	<script src="./assets/js/cf-admin.js"></script>
 	<script>
+		// View Switcher
 		document.querySelectorAll('.showcase-tab').forEach(function (tab) {
 			tab.addEventListener('click', function () {
 				document.querySelectorAll('.showcase-tab').forEach(function (t) { t.classList.remove('is-active'); });
@@ -217,6 +288,34 @@
 				tab.classList.add('is-active');
 				var target = document.getElementById(tab.getAttribute('data-pane'));
 				if (target) target.classList.add('is-active');
+			});
+		});
+
+		// Live Elementor / Amelia 2.0 Token Customizer
+		document.querySelectorAll('.swatch-btn').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				document.querySelectorAll('.swatch-btn').forEach(function (b) { b.classList.remove('is-active'); });
+				btn.classList.add('is-active');
+				var accent = btn.getAttribute('data-accent');
+				var soft = btn.getAttribute('data-soft');
+				var ring = btn.getAttribute('data-ring');
+				document.querySelectorAll('.cf-root').forEach(function (rootEl) {
+					rootEl.style.setProperty('--cf-accent-brand', accent);
+					rootEl.style.setProperty('--cf-accent-hover', accent);
+					rootEl.style.setProperty('--cf-accent-soft', soft);
+					rootEl.style.setProperty('--cf-accent-ring', ring);
+				});
+			});
+		});
+
+		document.querySelectorAll('.radius-pill').forEach(function (pill) {
+			pill.addEventListener('click', function () {
+				document.querySelectorAll('.radius-pill').forEach(function (p) { p.classList.remove('is-active'); });
+				pill.classList.add('is-active');
+				var r = pill.getAttribute('data-radius');
+				document.querySelectorAll('.cf-root').forEach(function (rootEl) {
+					rootEl.style.setProperty('--cf-radius', r);
+				});
 			});
 		});
 	</script>
