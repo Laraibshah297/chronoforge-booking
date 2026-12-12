@@ -46,12 +46,32 @@
 			},
 			options.headers || {}
 		);
-		const res = await fetch(cfg.restUrl + path, Object.assign({}, options, { headers }));
-		const data = await res.json();
+		let url = cfg.restUrl + path;
+		if (cfg.restUrl.indexOf('?') !== -1 && path.indexOf('?') !== -1) {
+			url = cfg.restUrl + path.replace('?', '&');
+		}
+		const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options, { headers }));
+		let data = {};
+		try {
+			data = await res.json();
+		} catch (e) {
+			data = {};
+		}
 		if (!res.ok) {
-			throw new Error(data.message || 'API error');
+			throw new Error(data.message || 'Request failed (HTTP ' + res.status + ')');
 		}
 		return data;
+	}
+
+	/** Run an action, then re-render with a success or error message. */
+	async function run(fn, successMsg) {
+		try {
+			const out = await fn();
+			setFlash(typeof successMsg === 'function' ? successMsg(out) : successMsg, 'success');
+		} catch (e) {
+			setFlash(e.message, 'error');
+		}
+		renderApp();
 	}
 
 	const navItems = [
@@ -68,12 +88,24 @@
 
 	let activeTab = root.dataset.initialTab || 'dashboard';
 	let flashMsg = '';
+	let flashKind = 'success';
+	let flashTimer = null;
 
-	function setFlash(msg) {
-		flashMsg = msg;
-		setTimeout(() => {
+	function setFlash(msg, kind) {
+		flashMsg = msg || '';
+		flashKind = kind || 'success';
+		clearTimeout(flashTimer);
+		flashTimer = setTimeout(() => {
 			flashMsg = '';
-		}, 4000);
+		}, 6000);
+	}
+
+	function statusPill(value) {
+		return `<span class="cf-status-pill cf-status-${esc(value)}">${esc(String(value || '').replace(/_/g, ' '))}</span>`;
+	}
+
+	function ymd(d) {
+		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 	}
 
 	async function renderApp() {
@@ -101,7 +133,7 @@
 								<span class="cf-kpi-icon">${SVG.coupons}</span>
 							</div>
 							<div class="cf-kpi-value">${money(k.total_revenue)}</div>
-							<div class="cf-kpi-sub">Collected: ${money(k.collected_revenue)}</div>
+								<div class="cf-kpi-sub">Collected: ${money(k.collected_revenue)}${k.pending_count ? ` • ${esc(k.pending_count)} awaiting payment` : ''}</div>
 						</div>
 						<div class="cf-kpi-card">
 							<div class="cf-kpi-top">
@@ -186,25 +218,31 @@
 								<h3 class="cf-panel-title">Weekly Specialist Timeline</h3>
 							</div>
 							<div class="cf-week-timeline">
-								${weekdays.map((dayName, idx) => {
-									const dayAppts = list.filter((_, aIdx) => (aIdx % 6) === idx);
-									return `
-										<div class="cf-day-col">
-											<div class="cf-day-col-header">
-												<span>${dayName}</span>
-												<span style="color:#64748b;">${dayAppts.length} slots</span>
-											</div>
-											${dayAppts.map((a) => `
-												<div class="cf-timeline-event">
-													<div class="cf-timeline-time">${esc((a.start_time || '').slice(0, 5))} • ${esc(a.booking_code)}</div>
-													<div class="cf-timeline-title">${esc(a.service_name)}</div>
-													<div class="cf-timeline-meta">${esc(a.customer_name)} • ${esc(a.employee_name)}</div>
+									${[0, 1, 2, 3, 4, 5, 6].map((offset) => {
+										const day = new Date();
+										day.setDate(day.getDate() + offset);
+										const key = ymd(day);
+										const dayAppts = list
+											.filter((a) => a.booking_date === key && a.status !== 'cancelled')
+											.sort((x, y) => String(x.start_time).localeCompare(String(y.start_time)));
+										return `
+											<div class="cf-day-col">
+												<div class="cf-day-col-header">
+													<span>${esc(day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}</span>
+													<span style="color:#64748b;">${dayAppts.length} booked</span>
 												</div>
-											`).join('')}
-										</div>
-									`;
-								}).join('')}
-							</div>
+												${dayAppts.map((a) => `
+													<div class="cf-timeline-event">
+														<div class="cf-timeline-time">${esc((a.start_time || '').slice(0, 5))} • ${esc(a.booking_code)}</div>
+														<div class="cf-timeline-title">${esc(a.service_name)}</div>
+														<div class="cf-timeline-meta">${esc(a.customer_name)} • ${esc(a.employee_name)} • ${esc(a.status)}</div>
+													</div>
+												`).join('')}
+											</div>
+										`;
+									}).join('')}
+								</div>
+
 						</div>
 					` : ''}
 
@@ -235,11 +273,11 @@
 								<input type="time" class="cf-admin-input" id="cf-adm-time" value="11:00" />
 							</div>
 							<div class="cf-admin-field">
-								<label>Client Full Name</label>
+								<label>Client Full Name *</label>
 								<input type="text" class="cf-admin-input" id="cf-adm-fname" placeholder="Jordan Vance" />
 							</div>
 							<div class="cf-admin-field">
-								<label>Client Email</label>
+								<label>Client Email *</label>
 								<input type="email" class="cf-admin-input" id="cf-adm-email" placeholder="jordan@example.com" />
 							</div>
 						</div>
@@ -271,16 +309,17 @@
 										<td><strong>${esc(a.customer_name)}</strong><br/><small>${esc(a.customer_email)}</small></td>
 										<td>${esc(a.service_name)}<br/><small style="color:#64748b;">${esc(a.employee_name)}</small></td>
 										<td><strong>${money(a.total_amount)}</strong><br/><small>Paid: ${money(a.paid_amount)}</small></td>
-										<td><span class="cf-status-pill cf-status-${esc(a.payment_status)}">${esc(a.payment_method)} • ${esc(a.payment_status)}</span></td>
-										<td><span class="cf-status-pill cf-status-${esc(a.status)}">${esc(a.status)}</span></td>
-										<td>
-											<select class="cf-admin-select cf-appt-status-sel" data-id="${esc(a.id)}" style="padding:5px 8px;font-size:12px;">
-												<option value="confirmed" ${a.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+											<td><span class="cf-status-pill cf-status-${esc(a.payment_status)}">${esc(a.payment_method)} • ${esc(String(a.payment_status).replace(/_/g, ' '))}</span></td>
+											<td>${statusPill(a.status)}</td>
+											<td>
+												<select class="cf-admin-select cf-appt-status-sel" data-id="${esc(a.id)}" style="padding:5px 8px;font-size:12px;">
+													${a.status === 'pending' ? '<option value="pending" selected disabled>Awaiting payment</option>' : ''}
+													<option value="confirmed" ${a.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
 												<option value="completed" ${a.status === 'completed' ? 'selected' : ''}>Completed</option>
 												<option value="no_show" ${a.status === 'no_show' ? 'selected' : ''}>No-Show</option>
 												<option value="cancelled" ${a.status === 'cancelled' ? 'selected' : ''}>Cancelled (Auto-Waitlist)</option>
 											</select>
-											<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-mark-paid-btn" data-id="${esc(a.id)}" style="padding:5px 9px;font-size:11px;margin-top:4px;">Mark Paid</button>
+												${a.payment_status !== 'paid' && a.payment_status !== 'refunded' && a.status !== 'cancelled' && Number(a.total_amount) > Number(a.paid_amount) ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-mark-paid-btn" data-id="${esc(a.id)}" title="Record the remaining balance as paid on site" style="padding:5px 9px;font-size:11px;margin-top:4px;">Mark Balance Paid</button>` : ''}
 										</td>
 									</tr>
 								`).join('')}
@@ -408,9 +447,10 @@
 									<th>ID</th>
 									<th>Specialist & Role</th>
 									<th>Email</th>
-									<th>Weekly Working Hours</th>
-									<th>Status</th>
-									<th>Action</th>
+										<th>Weekly Working Hours</th>
+										<th>Staff Portal</th>
+										<th>Status</th>
+										<th>Action</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -422,7 +462,8 @@
 											<td><strong>${esc(e.first_name)} ${esc(e.last_name)}</strong><br/><small style="color:#64748b;">${esc(e.title)}</small></td>
 											<td>${esc(e.email)}</td>
 											<td>Mon–Sat: ${esc(mon.start_time.slice(0, 5))} – ${esc(mon.end_time.slice(0, 5))} (Break 13:00–14:00)</td>
-											<td><span class="cf-status-pill cf-status-active">${esc(e.status)}</span></td>
+											<td>${e.portal_link ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-copy-link-btn" data-link="${esc(e.portal_link)}" style="padding:5px 10px;font-size:12px;">Copy private link</button>` : '<small style="color:#64748b;">Set the Staff Portal page URL in Settings</small>'}</td>
+											<td>${statusPill(e.status)}</td>
 											<td><button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-emp-btn" data-id="${esc(e.id)}" style="padding:5px 10px;font-size:12px;">Remove</button></td>
 										</tr>
 									`;
@@ -464,23 +505,52 @@
 									<th>Ticket Price</th>
 									<th>Seats Reserved</th>
 									<th>Status</th>
+									<th>Actions</th>
 								</tr>
 							</thead>
 							<tbody>
-								${events.map((ev) => `
-									<tr>
-										<td><strong>${esc(ev.title)}</strong></td>
-										<td>${esc(ev.event_date)} • ${esc(ev.start_time.slice(0, 5))}</td>
-										<td><strong>${money(ev.price)}</strong></td>
-										<td>${esc(ev.booked_count)} / ${esc(ev.max_capacity)} seats</td>
-										<td><span class="cf-status-pill cf-status-${esc(ev.status)}">${esc(ev.status)}</span></td>
-									</tr>
-								`).join('')}
+								${events.map((ev) => {
+									const attendees = (ev.attendees || []).filter((a) => a.status !== 'cancelled');
+									return `
+										<tr>
+											<td><strong>${esc(ev.title)}</strong></td>
+											<td>${esc(ev.event_date)} • ${esc(String(ev.start_time).slice(0, 5))}</td>
+											<td><strong>${money(ev.price)}</strong></td>
+											<td>${esc(ev.booked_count)} / ${esc(ev.max_capacity)} seats</td>
+											<td>${statusPill(ev.status)}</td>
+											<td style="white-space:nowrap;">
+												<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-toggle-att-btn" data-id="${esc(ev.id)}" style="padding:5px 10px;font-size:12px;">Attendees (${attendees.length})</button>
+												<button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-ev-btn" data-id="${esc(ev.id)}" style="padding:5px 10px;font-size:12px;">Delete</button>
+											</td>
+										</tr>
+										<tr class="cf-att-row" data-att-for="${esc(ev.id)}" style="display:none;">
+											<td colspan="6">
+												${attendees.length === 0 ? '<small style="color:#64748b;">No attendees yet.</small>' : `
+													<table class="cf-table" style="margin:0;">
+														<thead><tr><th>Ticket</th><th>Attendee</th><th>Seats</th><th>Paid</th><th>Payment</th><th>Status</th></tr></thead>
+														<tbody>
+															${attendees.map((a) => `
+																<tr>
+																	<td><code>${esc(a.ticket_code)}</code></td>
+																	<td>${esc(a.attendee_name)}<br/><small>${esc(a.attendee_email)}</small></td>
+																	<td>${esc(a.tickets)}</td>
+																	<td>${money(a.paid_amount)} / ${money(a.total_amount)}</td>
+																	<td>${esc(a.payment_method)} • ${esc(a.payment_status)}</td>
+																	<td>${statusPill(a.status)}</td>
+																</tr>
+															`).join('')}
+														</tbody>
+													</table>
+												`}
+											</td>
+										</tr>
+									`;
+								}).join('')}
 							</tbody>
 						</table>
 					</div>
 				`;
-			} else if (activeTab === 'customers') {
+} else if (activeTab === 'customers') {
 				const cData = await api('/admin/customers');
 				const customers = cData.customers || [];
 
@@ -564,73 +634,146 @@
 					<div class="cf-panel">
 						<div class="cf-panel-header"><h3 class="cf-panel-title">Stripe, PayPal & On-Site Transactions Ledger</h3></div>
 						<table class="cf-table">
-							<thead><tr><th>ID</th><th>Booking</th><th>Customer</th><th>Gateway</th><th>Transaction ID</th><th>Amount</th><th>Status</th></tr></thead>
+							<thead><tr><th>ID</th><th>Reference</th><th>Customer</th><th>Gateway</th><th>Transaction ID</th><th>Amount</th><th>Refunded</th><th>Status</th><th>Date</th><th></th></tr></thead>
 							<tbody>
-								${(payData.payments || []).map((p) => `
+								${(payData.payments || []).map((p) => {
+									const refundable = (p.status === 'completed' || p.status === 'partially_refunded') && (p.gateway === 'stripe' || p.gateway === 'paypal') && Number(p.amount) > Number(p.refunded_amount || 0);
+									return `
+										<tr>
+											<td>#${esc(p.id)}</td>
+											<td><strong style="font-family:'JetBrains Mono',monospace;">${esc(p.reference || p.booking_code || '—')}</strong><br/><small style="color:#64748b;">${esc(String(p.payment_type || '').replace(/_/g, ' '))}</small></td>
+											<td>${esc(p.customer_name || 'Guest')}<br/><small>${esc(p.customer_email || '')}</small></td>
+											<td><strong>${esc(String(p.gateway || '').toUpperCase())}</strong></td>
+											<td><code>${esc(p.transaction_id || '—')}</code></td>
+											<td><strong>${money(p.amount)}</strong></td>
+											<td>${Number(p.refunded_amount) > 0 ? money(p.refunded_amount) : '—'}</td>
+											<td>${statusPill(p.status)}</td>
+											<td><small>${esc(p.created_at || '')}</small></td>
+											<td>${refundable ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-refund-btn" data-id="${esc(p.id)}" data-max="${esc((Number(p.amount) - Number(p.refunded_amount || 0)).toFixed(2))}" style="padding:5px 10px;font-size:12px;">Refund</button>` : ''}</td>
+										</tr>
+									`;
+								}).join('')}
+							</tbody>
+						</table>
+					</div>
+
+					<div class="cf-panel">
+						<div class="cf-panel-header"><h3 class="cf-panel-title">Waitlist (${(payData.waitlist || []).length})</h3></div>
+						<table class="cf-table">
+							<thead><tr><th>Name</th><th>Email</th><th>Service</th><th>Desired Date</th><th>Status</th></tr></thead>
+							<tbody>
+								${(payData.waitlist || []).map((w) => `
 									<tr>
-										<td>#${esc(p.id)}</td>
-										<td><strong style="font-family:'JetBrains Mono',monospace;">${esc(p.booking_code || 'Event')}</strong></td>
-										<td>${esc(p.customer_name || 'Guest')}</td>
-										<td><strong>${esc(p.gateway.toUpperCase())}</strong></td>
-										<td><code>${esc(p.transaction_id || '—')}</code></td>
-										<td><strong>${money(p.amount)}</strong></td>
-										<td><span class="cf-status-pill cf-status-${esc(p.status)}">${esc(p.status)}</span></td>
+										<td>${esc(w.customer_name)}</td>
+										<td>${esc(w.customer_email)}</td>
+										<td>${esc(w.service_name || (w.event_id ? 'Event #' + w.event_id : '—'))}</td>
+										<td>${esc(w.desired_date)}</td>
+										<td>${statusPill(w.status)}</td>
 									</tr>
 								`).join('')}
 							</tbody>
 						</table>
 					</div>
 				`;
-			} else if (activeTab === 'settings') {
+} else if (activeTab === 'settings') {
 				const sRes = await api('/admin/settings');
 				const s = sRes.settings || {};
+				const ready = sRes.gateways || {};
+				const hooks = sRes.webhooks || {};
+				const toggle = (id, on, label) => `
+					<label class="cf-admin-toggle" style="display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;">
+						<input type="checkbox" id="${id}" ${Number(on) ? 'checked' : ''} /> ${esc(label)}
+					</label>`;
+				const readyPill = (g, enabled) => Number(enabled)
+					? (ready[g] ? '<span class="cf-status-pill cf-status-confirmed">Active</span>' : '<span class="cf-status-pill cf-status-pending">Enabled, keys missing</span>')
+					: '<span class="cf-status-pill cf-status-cancelled">Off</span>';
 
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Business Profile & Payment Gateways (Stripe & PayPal)</h1>
-							<p class="cf-admin-topbar-sub">Direct REST API integrations with zero platform middleman fees.</p>
+							<h1>Settings & Payment Gateways</h1>
+							<p class="cf-admin-topbar-sub">Customers pay you directly through your own Stripe and PayPal accounts, with no extra platform fees.</p>
 						</div>
 					</div>
+
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Business & Brand Configuration</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">Business & Brand</h3></div>
 						<div class="cf-admin-form-grid">
 							<div class="cf-admin-field"><label>Business Name</label><input type="text" class="cf-admin-input" id="cf-set-bname" value="${esc(s.business_name)}" /></div>
 							<div class="cf-admin-field"><label>Notification Email</label><input type="email" class="cf-admin-input" id="cf-set-bemail" value="${esc(s.business_email)}" /></div>
-							<div class="cf-admin-field"><label>Currency Code (USD, EUR, GBP, PKR, AED)</label><input type="text" class="cf-admin-input" id="cf-set-curr" value="${esc(s.currency)}" /></div>
+							<div class="cf-admin-field"><label>Currency Code (ISO, e.g. USD, EUR, GBP, PKR, AED)</label><input type="text" maxlength="3" class="cf-admin-input" id="cf-set-curr" value="${esc(s.currency)}" /></div>
 							<div class="cf-admin-field"><label>Currency Symbol</label><input type="text" class="cf-admin-input" id="cf-set-sym" value="${esc(s.currency_symbol)}" /></div>
-							<div class="cf-admin-field"><label>Primary Brand Accent Color</label><input type="text" class="cf-admin-input" id="cf-set-accent" value="${esc(s.accent_color)}" /></div>
+							<div class="cf-admin-field"><label>Brand Accent Color</label><input type="text" class="cf-admin-input" id="cf-set-accent" value="${esc(s.accent_color)}" /></div>
 							<div class="cf-admin-field"><label>Outgoing Webhook URL (n8n / Make / Zapier)</label><input type="url" class="cf-admin-input" id="cf-set-webhook" value="${esc(s.outgoing_webhook_url)}" placeholder="https://..." /></div>
 						</div>
 					</div>
 
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Stripe Direct REST API Gateway ($0 Commission)</h3></div>
-						<p style="font-size:12px;color:#64748b;margin-top:0;">HMAC-SHA256 Webhook Endpoint: <code>${esc(cfg.restUrl)}/webhooks/stripe</code></p>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">Booking Rules & Pages</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>Stripe Publishable Key (pk_test_... / pk_live_...)</label><input type="text" class="cf-admin-input" id="cf-set-spk" value="${esc(s.stripe_publishable_key)}" /></div>
-							<div class="cf-admin-field"><label>Stripe Secret Key (sk_test_... / sk_live_...)</label><input type="password" class="cf-admin-input" id="cf-set-ssk" value="${esc(s.stripe_secret_key)}" /></div>
-							<div class="cf-admin-field"><label>Stripe Webhook Signing Secret (whsec_...)</label><input type="password" class="cf-admin-input" id="cf-set-swh" value="${esc(s.stripe_webhook_secret)}" /></div>
+							<div class="cf-admin-field"><label>Hold unpaid online bookings for (minutes, 30 to 1380)</label><input type="number" min="30" max="1380" class="cf-admin-input" id="cf-set-hold" value="${esc(s.payment_hold_minutes)}" /></div>
+							<div class="cf-admin-field"><label>Customers can cancel or reschedule up to (hours before)</label><input type="number" min="0" class="cf-admin-input" id="cf-set-notice" value="${esc(s.min_Cancel_notice_hours)}" /></div>
+							<div class="cf-admin-field"><label>Customer Portal page URL ([chronoforge_customer_portal])</label><input type="url" class="cf-admin-input" id="cf-set-cportal" value="${esc(s.customer_portal_url)}" placeholder="https://your-site.com/manage-booking/" /></div>
+							<div class="cf-admin-field"><label>Staff Portal page URL ([chronoforge_staff_portal])</label><input type="url" class="cf-admin-input" id="cf-set-sportal" value="${esc(s.staff_portal_url)}" placeholder="https://your-site.com/staff/" /></div>
 						</div>
+						${toggle('cf-set-adminmail', s.admin_notifications, 'Email me when a booking is made or a payment needs review')}
+					</div>
+
+					<div class="cf-panel" id="cf-gw-stripe">
+						<div class="cf-panel-header">
+							<h3 class="cf-panel-title">Stripe ${readyPill('stripe', s.stripe_enabled)}</h3>
+							${toggle('cf-set-sen', s.stripe_enabled, 'Accept card payments with Stripe')}
+						</div>
+						<div class="cf-admin-form-grid">
+							<div class="cf-admin-field"><label>Publishable Key (pk_test_… / pk_live_…)</label><input type="text" class="cf-admin-input" id="cf-set-spk" value="${esc(s.stripe_publishable_key)}" /></div>
+							<div class="cf-admin-field"><label>Secret Key (sk_test_… / sk_live_… or restricted rk_…)</label><input type="password" autocomplete="new-password" class="cf-admin-input" id="cf-set-ssk" value="${esc(s.stripe_secret_key)}" /></div>
+							<div class="cf-admin-field"><label>Webhook Signing Secret (whsec_…)</label><input type="password" autocomplete="new-password" class="cf-admin-input" id="cf-set-swh" value="${esc(s.stripe_webhook_secret)}" /></div>
+						</div>
+						<div style="font-size:12.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:8px 0 12px 0;">
+							<strong>Webhook setup:</strong> in Stripe Dashboard → Developers → Webhooks, add the endpoint
+							<code style="user-select:all;">${esc(hooks.stripe || '')}</code> and select the events
+							<code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>,
+							<code>checkout.session.async_payment_failed</code>, <code>checkout.session.expired</code> and <code>charge.refunded</code>.
+							Then paste its signing secret above.
+						</div>
+						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="stripe">Test Stripe Connection</button>
+					</div>
+
+					<div class="cf-panel" id="cf-gw-paypal">
+						<div class="cf-panel-header">
+							<h3 class="cf-panel-title">PayPal ${readyPill('paypal', s.paypal_enabled)}</h3>
+							${toggle('cf-set-pen', s.paypal_enabled, 'Accept PayPal payments')}
+						</div>
+						<div class="cf-admin-form-grid">
+							<div class="cf-admin-field">
+								<label>Environment</label>
+								<select class="cf-admin-select" id="cf-set-ppmode">
+									<option value="sandbox" ${s.paypal_mode === 'sandbox' ? 'selected' : ''}>Sandbox (testing)</option>
+									<option value="live" ${s.paypal_mode === 'live' ? 'selected' : ''}>Live</option>
+								</select>
+							</div>
+							<div class="cf-admin-field"><label>Client ID</label><input type="text" class="cf-admin-input" id="cf-set-ppid" value="${esc(s.paypal_client_id)}" /></div>
+							<div class="cf-admin-field"><label>Client Secret</label><input type="password" autocomplete="new-password" class="cf-admin-input" id="cf-set-ppsec" value="${esc(s.paypal_client_secret)}" /></div>
+							<div class="cf-admin-field"><label>Webhook ID</label><input type="text" class="cf-admin-input" id="cf-set-ppwh" value="${esc(s.paypal_webhook_id)}" placeholder="e.g. 8PT597110X687430LKGECATA" /></div>
+						</div>
+						<div style="font-size:12.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:8px 0 12px 0;">
+							<strong>Webhook setup:</strong> in the PayPal Developer Dashboard → your app → Webhooks, add
+							<code style="user-select:all;">${esc(hooks.paypal || '')}</code> with the events
+							<code>CHECKOUT.ORDER.APPROVED</code>, <code>PAYMENT.CAPTURE.COMPLETED</code>, <code>PAYMENT.CAPTURE.DENIED</code> and <code>PAYMENT.CAPTURE.REFUNDED</code>,
+							then copy the Webhook ID above.
+						</div>
+						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="paypal">Test PayPal Connection</button>
 					</div>
 
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">PayPal Orders v2 Direct REST API Gateway ($0 Commission)</h3></div>
-						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field">
-								<label>PayPal Environment Mode</label>
-								<select class="cf-admin-select" id="cf-set-ppmode">
-									<option value="sandbox" ${s.paypal_mode === 'sandbox' ? 'selected' : ''}>Sandbox (Testing)</option>
-									<option value="live" ${s.paypal_mode === 'live' ? 'selected' : ''}>Live (Production)</option>
-								</select>
-							</div>
-							<div class="cf-admin-field"><label>PayPal Client ID</label><input type="text" class="cf-admin-input" id="cf-set-ppid" value="${esc(s.paypal_client_id)}" /></div>
-							<div class="cf-admin-field"><label>PayPal Client Secret</label><input type="password" class="cf-admin-input" id="cf-set-ppsec" value="${esc(s.paypal_client_secret)}" /></div>
+						<div class="cf-panel-header">
+							<h3 class="cf-panel-title">Pay at Venue ${readyPill('onsite', s.onsite_enabled)}</h3>
+							${toggle('cf-set-oen', s.onsite_enabled, 'Let customers book now and pay in person')}
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-settings-btn">Save All Configuration</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-settings-btn">Save All Settings</button>
 					</div>
 				`;
-			}
+}
 		} catch (err) {
 			mainHtml = `<div class="cf-panel"><p style="color:#dc2626;">Error loading view: ${esc(err.message)}</p></div>`;
 		}
@@ -661,13 +804,14 @@
 					</div>
 				</aside>
 				<main class="cf-admin-main">
-					${flashMsg ? `<div style="padding:11px 16px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:10px;margin-bottom:18px;font-size:13px;font-weight:600;">${esc(flashMsg)}</div>` : ''}
+						${flashMsg ? `<div class="cf-admin-flash cf-admin-flash-${esc(flashKind)}" role="${flashKind === 'error' ? 'alert' : 'status'}" style="padding:11px 16px;${flashKind === 'error' ? 'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;' : 'background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;'}border-radius:10px;margin-bottom:18px;font-size:13px;font-weight:600;">${esc(flashMsg)}</div>` : ''}
 					${mainHtml}
 				</main>
 			</div>
 		`;
 
 		bindAdminEvents();
+		bindExtraAdminEvents();
 	}
 
 	function bindAdminEvents() {
@@ -688,54 +832,53 @@
 		const createApptBtn = root.querySelector('#cf-adm-create-appt-btn');
 		if (createApptBtn) {
 			createApptBtn.addEventListener('click', async () => {
-				try {
-					await api('/admin/appointments', {
-						method: 'POST',
-						body: JSON.stringify({
-							service_id: parseInt(root.querySelector('#cf-adm-srv').value, 10),
-							employee_id: parseInt(root.querySelector('#cf-adm-emp').value, 10),
-							booking_date: root.querySelector('#cf-adm-date').value,
-							start_time: root.querySelector('#cf-adm-time').value,
-							customer: {
-								first_name: root.querySelector('#cf-adm-fname').value || 'Walk-In Guest',
-								email: root.querySelector('#cf-adm-email').value || 'walkin@example.com',
-							},
-						}),
-					});
-					setFlash('Walk-in appointment scheduled.');
+				const fullName = root.querySelector('#cf-adm-fname').value.trim();
+				const email = root.querySelector('#cf-adm-email').value.trim();
+				if (!fullName || !email) {
+					setFlash('Enter the client name and email address.', 'error');
 					renderApp();
-				} catch (e) {
-					alert(e.message);
+					return;
 				}
+				const parts = fullName.split(/\s+/);
+				run(() => api('/admin/appointments', {
+					method: 'POST',
+					body: JSON.stringify({
+						service_id: parseInt(root.querySelector('#cf-adm-srv').value, 10),
+						employee_id: parseInt(root.querySelector('#cf-adm-emp').value, 10),
+						booking_date: root.querySelector('#cf-adm-date').value,
+						start_time: root.querySelector('#cf-adm-time').value,
+						customer: { first_name: parts.shift(), last_name: parts.join(' '), email },
+					}),
+				}), (r) => `Appointment ${r.booking_code || ''} scheduled.`);
 			});
 		}
 
 		root.querySelectorAll('.cf-appt-status-sel').forEach((sel) => {
-			sel.addEventListener('change', async () => {
-				await api('/admin/appointments/status', {
+			sel.addEventListener('change', () => {
+				if (sel.value === 'cancelled' && !window.confirm('Cancel this appointment? The customer will be emailed.')) {
+					renderApp();
+					return;
+				}
+				run(() => api('/admin/appointments/status', {
 					method: 'POST',
 					body: JSON.stringify({ id: parseInt(sel.dataset.id, 10), status: sel.value }),
-				});
-				setFlash('Appointment status updated.');
-				renderApp();
+				}), 'Appointment status updated.');
 			});
 		});
 
 		root.querySelectorAll('.cf-mark-paid-btn').forEach((btn) => {
-			btn.addEventListener('click', async () => {
-				await api('/admin/appointments/status', {
+			btn.addEventListener('click', () => {
+				run(() => api('/admin/appointments/status', {
 					method: 'POST',
 					body: JSON.stringify({ id: parseInt(btn.dataset.id, 10), payment_status: 'paid' }),
-				});
-				setFlash('Payment marked as Paid.');
-				renderApp();
+				}), 'Balance recorded as paid on site.');
 			});
 		});
 
 		const saveSrvBtn = root.querySelector('#cf-save-srv-btn');
 		if (saveSrvBtn) {
-			saveSrvBtn.addEventListener('click', async () => {
-				await api('/admin/services', {
+			saveSrvBtn.addEventListener('click', () => {
+				run(() => api('/admin/services', {
 					method: 'POST',
 					body: JSON.stringify({
 						name: root.querySelector('#cf-srv-name').value,
@@ -748,24 +891,21 @@
 						max_capacity: parseInt(root.querySelector('#cf-srv-cap').value, 10),
 						description: root.querySelector('#cf-srv-desc').value,
 					}),
-				});
-				setFlash('New service published.');
-				renderApp();
+				}), 'New service published.');
 			});
 		}
 
 		root.querySelectorAll('.cf-del-srv-btn').forEach((btn) => {
-			btn.addEventListener('click', async () => {
-				await api('/admin/services?id=' + btn.dataset.id, { method: 'DELETE' });
-				setFlash('Service removed.');
-				renderApp();
+			btn.addEventListener('click', () => {
+				if (!window.confirm('Delete this service?')) return;
+				run(() => api('/admin/services?id=' + btn.dataset.id, { method: 'DELETE' }), 'Service removed.');
 			});
 		});
 
 		const saveExtBtn = root.querySelector('#cf-save-ext-btn');
 		if (saveExtBtn) {
-			saveExtBtn.addEventListener('click', async () => {
-				await api('/admin/extras', {
+			saveExtBtn.addEventListener('click', () => {
+				run(() => api('/admin/extras', {
 					method: 'POST',
 					body: JSON.stringify({
 						service_id: parseInt(root.querySelector('#cf-ext-srv').value, 10),
@@ -773,16 +913,14 @@
 						price: parseFloat(root.querySelector('#cf-ext-price').value),
 						duration: parseInt(root.querySelector('#cf-ext-dur').value, 10),
 					}),
-				});
-				setFlash('Service extra added.');
-				renderApp();
+				}), 'Service extra added.');
 			});
 		}
 
 		const saveEmpBtn = root.querySelector('#cf-save-emp-btn');
 		if (saveEmpBtn) {
-			saveEmpBtn.addEventListener('click', async () => {
-				await api('/admin/employees', {
+			saveEmpBtn.addEventListener('click', () => {
+				run(() => api('/admin/employees', {
 					method: 'POST',
 					body: JSON.stringify({
 						first_name: root.querySelector('#cf-emp-fname').value,
@@ -792,24 +930,21 @@
 						shift_start: root.querySelector('#cf-emp-start').value + ':00',
 						shift_end: root.querySelector('#cf-emp-end').value + ':00',
 					}),
-				});
-				setFlash('Specialist & shift schedule saved.');
-				renderApp();
+				}), 'Specialist & shift schedule saved.');
 			});
 		}
 
 		root.querySelectorAll('.cf-del-emp-btn').forEach((btn) => {
-			btn.addEventListener('click', async () => {
-				await api('/admin/employees?id=' + btn.dataset.id, { method: 'DELETE' });
-				setFlash('Specialist removed.');
-				renderApp();
+			btn.addEventListener('click', () => {
+				if (!window.confirm('Remove this staff member?')) return;
+				run(() => api('/admin/employees?id=' + btn.dataset.id, { method: 'DELETE' }), 'Specialist removed.');
 			});
 		});
 
 		const saveEvBtn = root.querySelector('#cf-save-ev-btn');
 		if (saveEvBtn) {
-			saveEvBtn.addEventListener('click', async () => {
-				await api('/admin/events', {
+			saveEvBtn.addEventListener('click', () => {
+				run(() => api('/admin/events', {
 					method: 'POST',
 					body: JSON.stringify({
 						title: root.querySelector('#cf-ev-title').value,
@@ -819,16 +954,14 @@
 						price: parseFloat(root.querySelector('#cf-ev-price').value),
 						max_capacity: parseInt(root.querySelector('#cf-ev-cap').value, 10),
 					}),
-				});
-				setFlash('Workshop published.');
-				renderApp();
+				}), 'Workshop published.');
 			});
 		}
 
 		const saveCpBtn = root.querySelector('#cf-save-cp-btn');
 		if (saveCpBtn) {
-			saveCpBtn.addEventListener('click', async () => {
-				await api('/admin/coupons', {
+			saveCpBtn.addEventListener('click', () => {
+				run(() => api('/admin/coupons', {
 					method: 'POST',
 					body: JSON.stringify({
 						code: root.querySelector('#cf-cp-code').value,
@@ -836,16 +969,14 @@
 						discount_value: parseFloat(root.querySelector('#cf-cp-val').value),
 						max_uses: parseInt(root.querySelector('#cf-cp-max').value, 10),
 					}),
-				});
-				setFlash('Coupon code saved.');
-				renderApp();
+				}), 'Coupon code saved.');
 			});
 		}
 
 		const saveSetBtn = root.querySelector('#cf-save-settings-btn');
 		if (saveSetBtn) {
-			saveSetBtn.addEventListener('click', async () => {
-				await api('/admin/settings', {
+			saveSetBtn.addEventListener('click', () => {
+				run(() => api('/admin/settings', {
 					method: 'POST',
 					body: JSON.stringify({
 						business_name: root.querySelector('#cf-set-bname').value,
@@ -854,6 +985,15 @@
 						currency_symbol: root.querySelector('#cf-set-sym').value,
 						accent_color: root.querySelector('#cf-set-accent').value,
 						outgoing_webhook_url: root.querySelector('#cf-set-webhook').value,
+						payment_hold_minutes: parseInt(root.querySelector('#cf-set-hold').value, 10),
+						min_Cancel_notice_hours: parseInt(root.querySelector('#cf-set-notice').value, 10),
+						customer_portal_url: root.querySelector('#cf-set-cportal').value,
+						staff_portal_url: root.querySelector('#cf-set-sportal').value,
+						admin_notifications: root.querySelector('#cf-set-adminmail').checked ? 1 : 0,
+						stripe_enabled: root.querySelector('#cf-set-sen').checked ? 1 : 0,
+						paypal_enabled: root.querySelector('#cf-set-pen').checked ? 1 : 0,
+						onsite_enabled: root.querySelector('#cf-set-oen').checked ? 1 : 0,
+						paypal_webhook_id: root.querySelector('#cf-set-ppwh').value,
 						stripe_publishable_key: root.querySelector('#cf-set-spk').value,
 						stripe_secret_key: root.querySelector('#cf-set-ssk').value,
 						stripe_webhook_secret: root.querySelector('#cf-set-swh').value,
@@ -861,11 +1001,68 @@
 						paypal_client_id: root.querySelector('#cf-set-ppid').value,
 						paypal_client_secret: root.querySelector('#cf-set-ppsec').value,
 					}),
-				});
-				setFlash('Settings & Stripe/PayPal credentials saved.');
-				renderApp();
+				}), 'Settings saved.');
 			});
 		}
+	}
+
+	function bindExtraAdminEvents() {
+		root.querySelectorAll('.cf-test-gw-btn').forEach((btn) => {
+			btn.addEventListener('click', async () => {
+				btn.disabled = true;
+				btn.textContent = 'Testing…';
+				try {
+					const r = await api('/admin/payments/test', { method: 'POST', body: JSON.stringify({ gateway: btn.dataset.gateway }) });
+					setFlash(r.message, r.ok ? 'success' : 'error');
+				} catch (e) {
+					setFlash(e.message, 'error');
+				}
+				renderApp();
+			});
+		});
+
+		root.querySelectorAll('.cf-refund-btn').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const max = btn.dataset.max;
+				const input = window.prompt(`Refund amount (up to ${cfg.currencySymbol}${max}). Leave as is for a full refund:`, max);
+				if (input === null) return;
+				const amount = parseFloat(input);
+				if (!(amount > 0)) {
+					setFlash('Enter a refund amount greater than zero.', 'error');
+					renderApp();
+					return;
+				}
+				run(() => api('/admin/payments/refund', {
+					method: 'POST',
+					body: JSON.stringify({ payment_id: parseInt(btn.dataset.id, 10), amount }),
+				}), (r) => `Refunded ${money(r.amount)} — it will appear on the customer's statement in a few days.`);
+			});
+		});
+
+		root.querySelectorAll('.cf-copy-link-btn').forEach((btn) => {
+			btn.addEventListener('click', async () => {
+				try {
+					await navigator.clipboard.writeText(btn.dataset.link);
+					btn.textContent = 'Copied!';
+				} catch (e) {
+					window.prompt('Copy this private staff portal link:', btn.dataset.link);
+				}
+			});
+		});
+
+		root.querySelectorAll('.cf-toggle-att-btn').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const row = root.querySelector(`[data-att-for="${btn.dataset.id}"]`);
+				if (row) row.style.display = row.style.display === 'none' ? '' : 'none';
+			});
+		});
+
+		root.querySelectorAll('.cf-del-ev-btn').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				if (!window.confirm('Delete this event? Existing tickets are kept in the payments ledger.')) return;
+				run(() => api('/admin/events?id=' + btn.dataset.id, { method: 'DELETE' }), 'Event deleted.');
+			});
+		});
 	}
 
 	renderApp();

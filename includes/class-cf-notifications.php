@@ -15,41 +15,77 @@ class CF_Notifications {
 	 * Hook into WP-Cron
 	 */
 	public static function init() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
 		add_action( 'chronoforge_hourly_cron', array( __CLASS__, 'run_hourly_cron' ) );
+		add_action( 'chronoforge_hold_cron', array( 'CF_Payments', 'expire_stale_holds' ) );
+		self::schedule_cron();
 	}
 
 	/**
-	 * Schedule hourly cron job on activation
+	 * Register a 5-minute interval used to release expired payment holds.
+	 *
+	 * @param array $schedules Schedules.
+	 * @return array
+	 */
+	public static function add_cron_schedules( $schedules ) {
+		$schedules['chronoforge_five_minutes'] = array(
+			'interval' => 5 * MINUTE_IN_SECONDS,
+			'display'  => 'Every 5 minutes (ChronoForge)',
+		);
+		return $schedules;
+	}
+
+	/**
+	 * Schedule cron jobs (idempotent).
 	 */
 	public static function schedule_cron() {
 		if ( ! wp_next_scheduled( 'chronoforge_hourly_cron' ) ) {
 			wp_schedule_event( time(), 'hourly', 'chronoforge_hourly_cron' );
 		}
+		if ( ! wp_next_scheduled( 'chronoforge_hold_cron' ) ) {
+			add_filter( 'cron_schedules', array( __CLASS__, 'add_cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
+			wp_schedule_event( time() + 300, 'chronoforge_five_minutes', 'chronoforge_hold_cron' );
+		}
 	}
 
 	/**
-	 * Clear cron job on deactivation
+	 * Clear cron jobs on deactivation
 	 */
 	public static function clear_cron() {
 		wp_clear_scheduled_hook( 'chronoforge_hourly_cron' );
+		wp_clear_scheduled_hook( 'chronoforge_hold_cron' );
+	}
+
+	/**
+	 * Convert a site-local date + time to a UTC iCalendar timestamp.
+	 *
+	 * @param string $date YYYY-MM-DD.
+	 * @param string $time HH:MM(:SS).
+	 * @param string $fmt  Output format.
+	 * @return string
+	 */
+	public static function local_to_utc( $date, $time, $fmt = 'Ymd\THis\Z' ) {
+		try {
+			$dt = new DateTimeImmutable( $date . ' ' . $time, wp_timezone() );
+			return $dt->setTimezone( new DateTimeZone( 'UTC' ) )->format( $fmt );
+		} catch ( Exception $e ) {
+			return gmdate( $fmt );
+		}
 	}
 
 	/**
 	 * Generate RFC 5545 iCalendar (.ics) string for an appointment
 	 *
-	 * @param array $appt         Appointment row.
+	 * @param array  $appt         Appointment row.
 	 * @param string $service_name Service title.
 	 * @param string $staff_name   Employee name.
 	 * @param string $location_str Location address.
 	 * @return string
 	 */
 	public static function generate_ics( $appt, $service_name, $staff_name = '', $location_str = '' ) {
-		$dt_start = gmdate( 'Ymd\THis\Z', strtotime( $appt['booking_date'] . ' ' . $appt['start_time'] ) );
-		$dt_end   = gmdate( 'Ymd\THis\Z', strtotime( $appt['booking_date'] . ' ' . $appt['end_time'] ) );
-		$dt_stamp = gmdate( 'Ymd\THis\Z' );
-		$uid      = $appt['booking_code'] . '@' . wp_parse_url( home_url(), PHP_URL_HOST );
-		$summary  = $service_name . ( $staff_name ? ' with ' . $staff_name : '' );
-		$desc     = 'Booking Code: ' . $appt['booking_code'];
+		$uid     = $appt['booking_code'] . '@' . wp_parse_url( home_url(), PHP_URL_HOST );
+		$summary = $service_name . ( $staff_name ? ' with ' . $staff_name : '' );
+		$desc    = 'Booking Code: ' . $appt['booking_code'];
 
 		$lines = array(
 			'BEGIN:VCALENDAR',
@@ -59,13 +95,13 @@ class CF_Notifications {
 			'METHOD:PUBLISH',
 			'BEGIN:VEVENT',
 			'UID:' . $uid,
-			'DTSTAMP:' . $dt_stamp,
-			'DTSTART:' . $dt_start,
-			'DTEND:' . $dt_end,
+			'DTSTAMP:' . gmdate( 'Ymd\THis\Z' ),
+			'DTSTART:' . self::local_to_utc( $appt['booking_date'], $appt['start_time'] ),
+			'DTEND:' . self::local_to_utc( $appt['booking_date'], $appt['end_time'] ),
 			'SUMMARY:' . self::escape_ics_text( $summary ),
 			'DESCRIPTION:' . self::escape_ics_text( $desc ),
 			'LOCATION:' . self::escape_ics_text( $location_str ),
-			'STATUS:CONFIRMED',
+			'STATUS:' . ( 'cancelled' === ( $appt['status'] ?? '' ) ? 'CANCELLED' : 'CONFIRMED' ),
 			'END:VEVENT',
 			'END:VCALENDAR',
 		);
@@ -80,8 +116,7 @@ class CF_Notifications {
 	 * @return string
 	 */
 	private static function escape_ics_text( $text ) {
-		$text = str_replace( array( '\\', ';', ',', "\r\n", "\n" ), array( '\\\\', '\;', '\,', '\n', '\n' ), (string) $text );
-		return $text;
+		return str_replace( array( '\\', ';', ',', "\r\n", "\n" ), array( '\\\\', '\;', '\,', '\n', '\n' ), (string) $text );
 	}
 
 	/**
@@ -94,16 +129,14 @@ class CF_Notifications {
 	 * @return array
 	 */
 	public static function get_calendar_links( $appt, $service_name, $staff_name = '', $location_str = '' ) {
-		$dt_start = gmdate( 'Ymd\THis\Z', strtotime( $appt['booking_date'] . ' ' . $appt['start_time'] ) );
-		$dt_end   = gmdate( 'Ymd\THis\Z', strtotime( $appt['booking_date'] . ' ' . $appt['end_time'] ) );
-		$title    = $service_name . ( $staff_name ? ' — ' . $staff_name : '' );
-		$details  = 'Booking Reference: ' . $appt['booking_code'];
+		$title   = $service_name . ( $staff_name ? ' — ' . $staff_name : '' );
+		$details = 'Booking Reference: ' . $appt['booking_code'];
 
 		$gcal = add_query_arg(
 			array(
 				'action'   => 'TEMPLATE',
 				'text'     => rawurlencode( $title ),
-				'dates'    => $dt_start . '/' . $dt_end,
+				'dates'    => self::local_to_utc( $appt['booking_date'], $appt['start_time'] ) . '/' . self::local_to_utc( $appt['booking_date'], $appt['end_time'] ),
 				'details'  => rawurlencode( $details ),
 				'location' => rawurlencode( $location_str ),
 			),
@@ -115,8 +148,8 @@ class CF_Notifications {
 				'path'     => '/calendar/action/compose',
 				'rru'      => 'addevent',
 				'subject'  => rawurlencode( $title ),
-				'startdt'  => gmdate( 'Y-m-d\TH:i:s\Z', strtotime( $appt['booking_date'] . ' ' . $appt['start_time'] ) ),
-				'enddt'    => gmdate( 'Y-m-d\TH:i:s\Z', strtotime( $appt['booking_date'] . ' ' . $appt['end_time'] ) ),
+				'startdt'  => self::local_to_utc( $appt['booking_date'], $appt['start_time'], 'Y-m-d\TH:i:s\Z' ),
+				'enddt'    => self::local_to_utc( $appt['booking_date'], $appt['end_time'], 'Y-m-d\TH:i:s\Z' ),
 				'body'     => rawurlencode( $details ),
 				'location' => rawurlencode( $location_str ),
 			),
@@ -130,54 +163,224 @@ class CF_Notifications {
 	}
 
 	/**
-	 * Send confirmation email & trigger outgoing webhook when a booking is created
+	 * Self-service link for a booking, if a customer portal page is configured.
 	 *
-	 * @param int $appointment_id Appointment ID.
+	 * @param string $manage_token Token.
+	 * @return string
 	 */
-	public static function send_booking_confirmation( $appointment_id ) {
-		global $wpdb;
+	public static function manage_url( $manage_token ) {
+		$portal = trim( (string) CF_DB::get_settings()['customer_portal_url'] );
+		if ( '' === $portal ) {
+			return '';
+		}
+		return add_query_arg( 'cf_manage', rawurlencode( $manage_token ), $portal );
+	}
 
-		$t_appts     = CF_DB::table( 'appointments' );
-		$t_services  = CF_DB::table( 'services' );
-		$t_employees = CF_DB::table( 'employees' );
-		$t_customers = CF_DB::table( 'customers' );
+	/**
+	 * Format money with the configured symbol.
+	 *
+	 * @param float $amount Amount.
+	 * @return string
+	 */
+	private static function money( $amount ) {
+		$s = CF_DB::get_settings();
+		return $s['currency_symbol'] . number_format( (float) $amount, 2 );
+	}
 
-		$appt = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT a.*, s.name AS service_name,
-				        CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
-				        c.first_name AS cust_first, c.last_name AS cust_last, c.email AS cust_email, c.phone AS cust_phone
-				FROM {$t_appts} a
-				LEFT JOIN {$t_services} s ON a.service_id = s.id
-				LEFT JOIN {$t_employees} e ON a.employee_id = e.id
-				LEFT JOIN {$t_customers} c ON a.customer_id = c.id
-				WHERE a.id = %d",
-				absint( $appointment_id )
-			), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			ARRAY_A
+	/**
+	 * Send an email to a customer/admin. Filterable for HTML templates.
+	 *
+	 * @param string $to      Recipient.
+	 * @param string $subject Subject.
+	 * @param string $body    Plain text body.
+	 * @param string $type    Template type.
+	 * @param array  $context Context.
+	 * @return bool
+	 */
+	private static function mail( $to, $subject, $body, $type, $context = array() ) {
+		if ( ! is_email( $to ) ) {
+			return false;
+		}
+		$s       = CF_DB::get_settings();
+		$headers = array();
+		if ( is_email( $s['business_email'] ) ) {
+			$headers[] = 'Reply-To: ' . $s['business_name'] . ' <' . $s['business_email'] . '>';
+		}
+		$mail = apply_filters(
+			'chronoforge_email',
+			array(
+				'to'      => $to,
+				'subject' => $subject,
+				'body'    => $body,
+				'headers' => $headers,
+			),
+			$type,
+			$context
 		);
+		return wp_mail( $mail['to'], $mail['subject'], $mail['body'], $mail['headers'] );
+	}
 
-		if ( ! $appt || empty( $appt['cust_email'] ) ) {
+	/**
+	 * Send confirmation (or reschedule / reminder) email & trigger outgoing webhook.
+	 *
+	 * @param int    $appointment_id Appointment ID.
+	 * @param string $type           confirmed|rescheduled|reminder.
+	 */
+	public static function send_booking_confirmation( $appointment_id, $type = 'confirmed' ) {
+		$appt = CF_Bookings::get_by_id( $appointment_id );
+		if ( ! $appt || empty( $appt['customer_email'] ) ) {
 			return;
 		}
 
-		$settings = CF_DB::get_settings();
-		$subject  = sprintf( '[%s] Booking Confirmed — %s (%s)', $settings['business_name'], $appt['service_name'], $appt['booking_code'] );
+		$s        = CF_DB::get_settings();
+		$titles   = array(
+			'confirmed'   => 'Booking Confirmed',
+			'rescheduled' => 'Booking Rescheduled',
+			'reminder'    => 'Reminder: Your Appointment Tomorrow',
+		);
+		$headline = $titles[ $type ] ?? $titles['confirmed'];
+		$subject  = sprintf( '[%s] %s — %s (%s)', $s['business_name'], $headline, $appt['service_name'], $appt['booking_code'] );
+		$time     = CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $appt['start_time'] ) );
+		$balance  = max( 0, (float) $appt['total_amount'] - (float) $appt['paid_amount'] );
 
-		$body  = "Hello {$appt['cust_first']},\n\n";
-		$body .= "Your appointment has been scheduled with {$settings['business_name']}.\n\n";
+		$body  = "Hello {$appt['first_name']},\n\n";
+		$body .= ( 'reminder' === $type ) ? "This is a friendly reminder of your upcoming appointment.\n\n" : "Your appointment with {$s['business_name']} is {$type}.\n\n";
 		$body .= "Booking Code: {$appt['booking_code']}\n";
 		$body .= "Service: {$appt['service_name']}\n";
 		$body .= "Specialist: {$appt['employee_name']}\n";
-		$body .= "Date: {$appt['booking_date']}\n";
-		$body .= "Time: {$appt['start_time']} - {$appt['end_time']}\n";
-		$body .= "Total Amount: {$settings['currency_symbol']}{$appt['total_amount']}\n";
-		$body .= "Manage / Reschedule Token: {$appt['manage_token']}\n\n";
-		$body .= "Thank you,\n{$settings['business_name']}";
+		$body .= 'Date: ' . mysql2date( get_option( 'date_format' ), $appt['booking_date'] ) . "\n";
+		$body .= "Time: {$time}\n";
+		if ( ! empty( $appt['location_name'] ) ) {
+			$body .= "Location: {$appt['location_name']}" . ( $appt['location_address'] ? ", {$appt['location_address']}" : '' ) . "\n";
+		}
+		if ( ! empty( $appt['is_virtual'] ) && ! empty( $appt['meeting_url'] ) ) {
+			$body .= "Join online: {$appt['meeting_url']}\n";
+		}
+		$body .= "\nTotal: " . self::money( $appt['total_amount'] ) . "\n";
+		$body .= 'Paid: ' . self::money( $appt['paid_amount'] ) . "\n";
+		if ( $balance > 0 ) {
+			$body .= 'Balance due at appointment: ' . self::money( $balance ) . "\n";
+		}
 
-		wp_mail( $appt['cust_email'], $subject, $body );
+		$manage = self::manage_url( $appt['manage_token'] );
+		$body  .= $manage
+			? "\nNeed to reschedule or cancel? {$manage}\n"
+			: "\nTo reschedule or cancel, use your booking code {$appt['booking_code']} and this email address on our website.\n";
+		$body  .= "\nThank you,\n{$s['business_name']}";
 
-		self::dispatch_webhook( 'booking.created', $appt );
+		self::mail( $appt['customer_email'], $subject, $body, 'booking_' . $type, $appt );
+
+		if ( 'reminder' !== $type ) {
+			self::dispatch_webhook( 'booking.' . $type, CF_Bookings::summary( $appt ) );
+		}
+	}
+
+	/**
+	 * Send a cancellation email.
+	 *
+	 * @param int $appointment_id Appointment ID.
+	 */
+	public static function send_cancellation( $appointment_id ) {
+		$appt = CF_Bookings::get_by_id( $appointment_id );
+		if ( ! $appt ) {
+			return;
+		}
+		$s       = CF_DB::get_settings();
+		$subject = sprintf( '[%s] Booking Cancelled — %s (%s)', $s['business_name'], $appt['service_name'], $appt['booking_code'] );
+		$body    = "Hello {$appt['first_name']},\n\nYour appointment {$appt['booking_code']} ({$appt['service_name']} on {$appt['booking_date']}) has been cancelled.\n";
+		if ( (float) $appt['paid_amount'] > 0 ) {
+			$body .= "\nYou paid " . self::money( $appt['paid_amount'] ) . ". Any refund will be processed according to our cancellation policy.\n";
+		}
+		$body .= "\n— {$s['business_name']}";
+		self::mail( $appt['customer_email'], $subject, $body, 'booking_cancelled', $appt );
+
+		if ( ! empty( $s['admin_notifications'] ) ) {
+			self::mail( $s['business_email'], sprintf( '[%s] Cancelled: %s', $s['business_name'], $appt['booking_code'] ), "Booking {$appt['booking_code']} for {$appt['first_name']} {$appt['last_name']} on {$appt['booking_date']} was cancelled.", 'admin_cancelled', $appt );
+		}
+		self::dispatch_webhook( 'booking.cancelled', CF_Bookings::summary( $appt ) );
+	}
+
+	/**
+	 * Notify the business of a new booking.
+	 *
+	 * @param int $appointment_id Appointment ID.
+	 */
+	public static function notify_admin_new_booking( $appointment_id ) {
+		$s = CF_DB::get_settings();
+		if ( empty( $s['admin_notifications'] ) ) {
+			return;
+		}
+		$appt = CF_Bookings::get_by_id( $appointment_id );
+		if ( ! $appt ) {
+			return;
+		}
+		$state = ( 'pending' === $appt['status'] ) ? 'awaiting online payment' : 'confirmed';
+		$body  = sprintf(
+			"New booking %s (%s)\n\nCustomer: %s %s <%s> %s\nService: %s\nSpecialist: %s\nDate: %s %s\nTotal: %s via %s",
+			$appt['booking_code'],
+			$state,
+			$appt['first_name'],
+			$appt['last_name'],
+			$appt['customer_email'],
+			$appt['customer_phone'],
+			$appt['service_name'],
+			$appt['employee_name'],
+			$appt['booking_date'],
+			substr( $appt['start_time'], 0, 5 ),
+			self::money( $appt['total_amount'] ),
+			$appt['payment_method']
+		);
+		self::mail( $s['business_email'], sprintf( '[%s] New booking %s', $s['business_name'], $appt['booking_code'] ), $body, 'admin_new_booking', $appt );
+	}
+
+	/**
+	 * Alert the business that money arrived for a booking that could no longer be honoured.
+	 *
+	 * @param array      $booking Appointment or event booking row.
+	 * @param array|null $payment Payment row.
+	 * @param float      $amount  Amount received.
+	 */
+	public static function notify_admin_payment_needs_review( $booking, $payment, $amount ) {
+		$s    = CF_DB::get_settings();
+		$ref  = $booking['booking_code'] ?? $booking['ticket_code'] ?? '';
+		$body = sprintf(
+			"A payment of %s was received for %s after its reservation had expired and the slot/seats were taken by someone else.\n\nPlease contact the customer to rebook, or refund the payment from ChronoForge → Coupons & Payments.",
+			self::money( $amount ),
+			$ref
+		);
+		self::mail( $s['business_email'], sprintf( '[%s] Action needed: payment for expired booking %s', $s['business_name'], $ref ), $body, 'admin_payment_review', $booking );
+	}
+
+	/**
+	 * Send an event ticket confirmation.
+	 *
+	 * @param int $event_booking_id Event booking ID.
+	 */
+	public static function send_event_ticket_confirmation( $event_booking_id ) {
+		global $wpdb;
+		$t_eb = CF_DB::table( 'event_bookings' );
+		$t_ev = CF_DB::table( 'events' );
+		$b    = $wpdb->get_row( $wpdb->prepare( "SELECT b.*, e.title, e.event_date, e.start_time, e.end_time FROM {$t_eb} b LEFT JOIN {$t_ev} e ON e.id = b.event_id WHERE b.id = %d", absint( $event_booking_id ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $b ) {
+			return;
+		}
+		$s       = CF_DB::get_settings();
+		$subject = sprintf( '[%s] Your ticket for %s (%s)', $s['business_name'], $b['title'], $b['ticket_code'] );
+		$body    = sprintf(
+			"Hello %s,\n\nYou're booked!\n\nEvent: %s\nDate: %s\nTime: %s – %s\nTickets: %d\nTicket code: %s\nTotal: %s (%s)\n\nSee you there,\n%s",
+			$b['attendee_name'],
+			$b['title'],
+			mysql2date( get_option( 'date_format' ), $b['event_date'] ),
+			substr( $b['start_time'], 0, 5 ),
+			substr( $b['end_time'], 0, 5 ),
+			(int) $b['tickets'],
+			$b['ticket_code'],
+			self::money( $b['total_amount'] ),
+			'paid' === $b['payment_status'] ? 'paid' : 'pay at the door',
+			$s['business_name']
+		);
+		self::mail( $b['attendee_email'], $subject, $body, 'event_ticket', $b );
+		self::dispatch_webhook( 'event.booked', array( 'ticket_code' => $b['ticket_code'], 'event_id' => (int) $b['event_id'], 'tickets' => (int) $b['tickets'] ) );
 	}
 
 	/**
@@ -214,20 +417,21 @@ class CF_Notifications {
 
 		$settings = CF_DB::get_settings();
 		$notified = 0;
+		$label    = $freed_time ? CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $freed_time ) ) : 'A time slot';
 
 		foreach ( $waiting as $row ) {
 			$subject = sprintf( '[%s] A Spot Just Opened for %s on %s!', $settings['business_name'], $row['service_name'], $date );
 			$msg     = sprintf(
-				"Hello %s,\n\nGood news! A time slot (%s) just opened up for %s on %s.\nVisit %s now to claim the slot before it fills up!\n\n— %s",
+				"Hello %s,\n\nGood news! %s just opened up for %s on %s.\nVisit %s now to claim it before it fills up!\n\n— %s",
 				$row['customer_name'],
-				$freed_time ? $freed_time : 'Available Slot',
+				$label,
 				$row['service_name'],
 				$date,
 				home_url( '/' ),
 				$settings['business_name']
 			);
 
-			wp_mail( $row['customer_email'], $subject, $msg );
+			self::mail( $row['customer_email'], $subject, $msg, 'waitlist', $row );
 
 			$wpdb->update(
 				$t_waitlist,
@@ -236,7 +440,7 @@ class CF_Notifications {
 				array( '%s' ),
 				array( '%d' )
 			);
-			$notified++;
+			++$notified;
 		}
 
 		return $notified;
@@ -252,9 +456,12 @@ class CF_Notifications {
 		$settings    = CF_DB::get_settings();
 		$webhook_url = trim( (string) ( $settings['outgoing_webhook_url'] ?? '' ) );
 
-		if ( empty( $webhook_url ) || ! filter_var( $webhook_url, FILTER_VALIDATE_URL ) ) {
+		if ( empty( $webhook_url ) || ! wp_http_validate_url( $webhook_url ) ) {
 			return;
 		}
+
+		// Never leak calendar blobs or tokens to third parties.
+		unset( $payload['ics_content'], $payload['manage_token'] );
 
 		wp_remote_post(
 			$webhook_url,
@@ -274,25 +481,26 @@ class CF_Notifications {
 	}
 
 	/**
-	 * Hourly WP-Cron routine: send 24h reminders
+	 * Hourly WP-Cron routine: release stale holds, send 24h reminders.
 	 */
 	public static function run_hourly_cron() {
 		global $wpdb;
 
+		CF_Payments::expire_stale_holds();
+
 		$t_appts    = CF_DB::table( 'appointments' );
-		$tomorrow   = gmdate( 'Y-m-d', strtotime( '+1 day' ) );
+		$tomorrow   = wp_date( 'Y-m-d', time() + DAY_IN_SECONDS );
 		$candidates = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT id FROM {$t_appts}
 				WHERE booking_date = %s AND status = 'confirmed' AND reminder_sent = 0
-				LIMIT 25",
+				LIMIT 50",
 				$tomorrow
 			), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 
 		foreach ( $candidates as $row ) {
-			self::send_booking_confirmation( (int) $row['id'] );
 			$wpdb->update(
 				$t_appts,
 				array( 'reminder_sent' => 1 ),
@@ -300,6 +508,7 @@ class CF_Notifications {
 				array( '%d' ),
 				array( '%d' )
 			);
+			self::send_booking_confirmation( (int) $row['id'], 'reminder' );
 		}
 	}
 }

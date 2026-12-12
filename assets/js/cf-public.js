@@ -9,14 +9,22 @@
 (function () {
 	'use strict';
 
-	const cfg = window.ChronoForgePublic || {
-		restUrl: '/wp-json/chronoforge/v1',
-		nonce: '',
-		currency: 'USD',
-		currencySymbol: '$',
-		stripeEnabled: true,
-		paypalEnabled: true,
-		onsiteEnabled: true,
+	const cfg = Object.assign(
+		{
+			restUrl: '/wp-json/chronoforge/v1',
+			nonce: '',
+			currency: 'USD',
+			currencySymbol: '$',
+			gateways: ['onsite'],
+			holdMinutes: 30,
+		},
+		window.ChronoForgePublic || {}
+	);
+
+	const GATEWAY_INFO = {
+		stripe: { label: 'Credit / Debit Card', sub: 'Secure checkout by Stripe — Visa, Mastercard, Amex, Apple Pay, Google Pay', icon: 'card' },
+		paypal: { label: 'PayPal', sub: 'Pay with your PayPal balance, bank or card', icon: 'paypal' },
+		onsite: { label: 'Pay at Venue', sub: 'Reserve now, pay in person at your appointment', icon: 'building' },
 	};
 
 	const detectedTz = (Intl && Intl.DateTimeFormat)
@@ -94,18 +102,147 @@
 		return `${y}-${m}-${day}`;
 	}
 
+	function apiUrl(path) {
+		// Works with both pretty (/wp-json/...) and plain (?rest_route=...) permalinks.
+		const base = cfg.restUrl;
+		if (base.indexOf('?') !== -1 && path.indexOf('?') !== -1) {
+			return base + path.replace('?', '&');
+		}
+		return base + path;
+	}
+
 	async function apiFetch(path, options = {}) {
 		const headers = Object.assign(
 			{ 'Content-Type': 'application/json' },
 			cfg.nonce ? { 'X-WP-Nonce': cfg.nonce } : {},
 			options.headers || {}
 		);
-		const res = await fetch(cfg.restUrl + path, Object.assign({}, options, { headers }));
-		const data = await res.json();
+		const res = await fetch(apiUrl(path), Object.assign({ credentials: 'same-origin' }, options, { headers }));
+		let data = {};
+		try {
+			data = await res.json();
+		} catch (e) {
+			data = {};
+		}
 		if (!res.ok) {
-			throw new Error(data.message || 'Request failed');
+			const err = new Error(data.message || 'Something went wrong. Please try again.');
+			err.status = res.status;
+			err.code = data.code || '';
+			throw err;
 		}
 		return data;
+	}
+
+	// ---------------------------------------------------------------------
+	// Online payment hand-off (Stripe Checkout / PayPal) and return handling
+	// ---------------------------------------------------------------------
+	const PENDING_KEY = 'cf_pending_payments';
+
+	function readPending() {
+		try {
+			return JSON.parse(window.localStorage.getItem(PENDING_KEY) || '{}') || {};
+		} catch (e) {
+			return {};
+		}
+	}
+
+	function rememberPending(reference, data) {
+		try {
+			const all = readPending();
+			// Keep the store small: drop entries older than a day.
+			const cutoff = Date.now() - 86400000;
+			Object.keys(all).forEach((k) => {
+				if (!all[k] || all[k].at < cutoff) delete all[k];
+			});
+			all[reference] = Object.assign({ at: Date.now() }, data);
+			window.localStorage.setItem(PENDING_KEY, JSON.stringify(all));
+		} catch (e) {
+			/* storage unavailable — the return page will fall back to a generic message */
+		}
+	}
+
+	function forgetPending(reference) {
+		try {
+			const all = readPending();
+			delete all[reference];
+			window.localStorage.setItem(PENDING_KEY, JSON.stringify(all));
+		} catch (e) {
+			/* ignore */
+		}
+	}
+
+	function cleanReturnUrl() {
+		try {
+			const url = new URL(window.location.href);
+			url.searchParams.delete('cf_payment_result');
+			url.searchParams.delete('cf_booking');
+			return url.toString();
+		} catch (e) {
+			return window.location.href;
+		}
+	}
+
+	/**
+	 * Read ?cf_payment_result=…&cf_booking=… once per page and route it to the right widget.
+	 * Returns { result, reference, pending } when `type` matches, otherwise null.
+	 */
+	let paymentReturnClaimed = false;
+	function claimPaymentReturn(type) {
+		if (paymentReturnClaimed) return null;
+		let params;
+		try {
+			params = new URL(window.location.href).searchParams;
+		} catch (e) {
+			return null;
+		}
+		const result = params.get('cf_payment_result');
+		const reference = params.get('cf_booking');
+		if (!result || !reference) return null;
+
+		const pending = readPending()[reference] || null;
+		const recordType = pending ? pending.type : null;
+		const hasWizard = !!document.querySelector('.cf-wizard-mount, .cf-catalog-mount');
+		const mine = recordType ? recordType === type : (type === 'appointment' || !hasWizard);
+		if (!mine) return null;
+
+		paymentReturnClaimed = true;
+		if (window.history && window.history.replaceState) {
+			window.history.replaceState({}, document.title, cleanReturnUrl());
+		}
+		return { result, reference, pending };
+	}
+
+	function redirectToCheckout(session, reference, data) {
+		rememberPending(reference, data);
+		window.location.assign(session.checkout_url);
+	}
+
+	function availableGateways(settings) {
+		const list = (settings && Array.isArray(settings.gateways)) ? settings.gateways : cfg.gateways;
+		return (list || []).filter((g) => GATEWAY_INFO[g]);
+	}
+
+	function gatewayCardsHtml(gateways, selected, attr) {
+		return gateways.map((g) => {
+			const info = GATEWAY_INFO[g];
+			return `
+				<div class="cf-gateway-card ${selected === g ? 'is-selected' : ''}" ${attr}="${g}" role="radio" aria-checked="${selected === g}" tabindex="0">
+					<div class="cf-gateway-top">
+						<span class="cf-gateway-name">${ICONS[info.icon]} ${esc(info.label)}</span>
+					</div>
+					<span class="cf-gateway-sub">${esc(info.sub)}</span>
+				</div>
+			`;
+		}).join('');
+	}
+
+	function noticeHtml(kind, html) {
+		const styles = {
+			error: 'background:var(--cf-danger-soft);color:var(--cf-danger);border:1px solid rgba(239,68,68,0.25);',
+			success: 'background:var(--cf-success-soft);color:var(--cf-success);border:1px solid rgba(16,185,129,0.25);',
+			info: 'background:var(--cf-accent-soft);color:var(--cf-accent-brand);border:1px solid rgba(79,70,229,0.25);',
+		};
+		return `<div class="cf-notice cf-notice-${kind}" role="${kind === 'error' ? 'alert' : 'status'}" style="padding:11px 14px;${styles[kind] || styles.info}border-radius:10px;font-size:13px;font-weight:600;margin-bottom:16px;">${html}</div>`;
 	}
 
 	function downloadIcsFile(bookingCode, icsContent) {
@@ -140,6 +277,8 @@
 		const services = catalog.services || [];
 		const categories = catalog.categories || [];
 		const employees = catalog.employees || [];
+		const settings = catalog.settings || {};
+		const gateways = availableGateways(settings);
 		const firstSrv = services.find((s) => Number(s.id) === preService) || services[0] || null;
 		const initialTomorrow = getTomorrowDate();
 		const initParts = initialTomorrow.split('-');
@@ -161,7 +300,7 @@
 			couponInput: '',
 			appliedCoupon: null,
 			payMode: 'full',
-			paymentMethod: cfg.stripeEnabled ? 'stripe' : 'onsite',
+			paymentMethod: gateways[0] || '',
 			recurringEnabled: false,
 			recurringFreq: 'weekly',
 			recurringCount: 2,
@@ -178,7 +317,20 @@
 			errorMsg: '',
 			receipt: null,
 			waitlistJoined: false,
+			outcome: '', // '', 'paid', 'pending', 'cancelled', 'failed', 'expired', 'redirecting'
+			outcomeMsg: '',
+			manageToken: '',
+			busy: false,
 		};
+
+		function employeesForService(srv) {
+			const ids = (srv && Array.isArray(srv.employee_ids)) ? srv.employee_ids.map(Number) : [];
+			return ids.length ? employees.filter((e) => ids.indexOf(Number(e.id)) !== -1) : employees;
+		}
+
+		if (state.employeeId && firstSrv && !employeesForService(firstSrv).some((e) => Number(e.id) === state.employeeId)) {
+			state.employeeId = 0;
+		}
 
 		function getCurrentService() {
 			return services.find((s) => Number(s.id) === Number(state.serviceId)) || null;
@@ -310,7 +462,7 @@
 					</div>
 					<div class="cf-tz-bar">
 						${ICONS.globe}
-						<span>Timezone: <strong>${esc(detectedTz)}</strong></span>
+						<span>Times shown in business local time${settings.timezone ? ` (<strong>${esc(settings.timezone)}</strong>)` : ''}</span>
 					</div>
 				</div>
 			`;
@@ -327,9 +479,13 @@
 			const stepMeta = {
 				1: { title: 'Select Service & Specialist', subtitle: 'Choose a tailored session and your preferred practitioner.' },
 				2: { title: 'Customize Session & Add-Ons', subtitle: 'Enhance your session with optional deliverables or bring guests.' },
-				3: { title: 'Select Date & Time Slot', subtitle: 'Real-time availability adjusted to your local timezone.' },
+				3: { title: 'Select Date & Time Slot', subtitle: 'Live availability. Times are shown in the business’s local time.' },
 				4: { title: 'Your Details & Payment', subtitle: 'Complete your intake information and choose a payment option.' },
-				5: { title: 'Booking Confirmed', subtitle: 'Your appointment is locked in and calendar invitations are ready.' },
+				5: {
+					title: (state.receipt && state.receipt.status === 'confirmed') ? 'Booking Confirmed'
+						: (state.outcome === 'pending' ? 'Payment Processing' : (state.outcome === 'redirecting' ? 'Redirecting to Secure Checkout' : 'Booking Not Completed')),
+					subtitle: state.outcome === 'redirecting' ? 'Please wait — do not close this window.' : 'Your booking details and next steps are below.',
+				},
 			}[state.step];
 
 			let stageBodyHtml = '';
@@ -392,7 +548,7 @@
 								<div class="cf-staff-card-role">Earliest Open Slot</div>
 							</div>
 						</div>
-						${employees.map((e, idx) => {
+						${employeesForService(srv).map((e, idx) => {
 							const isSel = Number(state.employeeId) === Number(e.id);
 							const bg = e.badge_color || AVATAR_COLORS[idx % AVATAR_COLORS.length];
 							return `
@@ -561,7 +717,7 @@
 				const customFields = (srv && Array.isArray(srv.custom_fields)) ? srv.custom_fields : [];
 
 				stageBodyHtml = `
-					${state.errorMsg ? `<div style="padding:11px 14px;background:var(--cf-danger-soft);color:var(--cf-danger);border:1px solid rgba(239,68,68,0.25);border-radius:10px;font-size:13px;font-weight:600;margin-bottom:16px;">${esc(state.errorMsg)}</div>` : ''}
+					${state.errorMsg ? noticeHtml('error', esc(state.errorMsg)) : ''}
 					<div class="cf-form-grid">
 						<div class="cf-form-field">
 							<label class="cf-label">First Name *</label>
@@ -581,13 +737,13 @@
 						</div>
 						${customFields.map((cf) => `
 							<div class="cf-form-field cf-full">
-								<label class="cf-label">${esc(cf.label)}</label>
+								<label class="cf-label">${esc(cf.label)}${cf.required ? ' *' : ''}</label>
 								${cf.type === 'select' ? `
 									<select class="cf-select cf-custom-field-input" data-cf-id="${esc(cf.id)}">
 										${(cf.options || []).map((opt) => `<option value="${esc(opt)}" ${state.customFields[cf.id] === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
 									</select>
 								` : `
-									<input type="text" class="cf-input cf-custom-field-input" data-cf-id="${esc(cf.id)}" value="${esc(state.customFields[cf.id] || '')}" placeholder="Enter your objective or notes..." />
+									<input type="text" class="cf-input cf-custom-field-input" data-cf-id="${esc(cf.id)}" value="${esc(state.customFields[cf.id] || '')}" ${cf.required ? 'required' : ''} />
 								`}
 							</div>
 						`).join('')}
@@ -596,10 +752,7 @@
 					<div style="background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:12px;padding:14px 16px;margin:8px 0 18px 0;">
 						<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
 							<label class="cf-label" style="display:flex;align-items:center;gap:6px;">${ICONS.tag} Promotional Discount Code</label>
-							<div style="display:flex;gap:6px;">
-								<button type="button" class="cf-meta-pill" data-quick-coupon="WELCOME20" style="cursor:pointer;border:1px dashed var(--cf-accent-brand);color:var(--cf-accent-brand);background:var(--cf-accent-soft);">Try WELCOME20 (20% Off)</button>
-								<button type="button" class="cf-meta-pill" data-quick-coupon="VIP50" style="cursor:pointer;border:1px dashed var(--cf-border-strong);">Try VIP50 ($50 Off)</button>
-							</div>
+							${state.appliedCoupon && state.appliedCoupon.valid ? `<span class="cf-meta-pill is-success">${ICONS.check} ${esc(state.appliedCoupon.code)} applied</span>` : ''}
 						</div>
 						<div style="display:flex;gap:8px;">
 							<input type="text" class="cf-input" id="cf-coupon-input" value="${esc(state.couponInput)}" placeholder="Enter coupon code..." />
@@ -630,64 +783,92 @@
 					` : ''}
 
 					<div>
-						<label class="cf-label" style="display:block;margin-bottom:6px;">Select Payment Gateway</label>
-						<div class="cf-gateway-grid">
-							<div class="cf-gateway-card ${state.paymentMethod === 'stripe' ? 'is-selected' : ''}" data-gateway="stripe">
-								<div class="cf-gateway-top">
-									<span class="cf-gateway-name">${ICONS.card} Stripe Card Checkout</span>
-								</div>
-								<span class="cf-gateway-sub">Visa, Mastercard, Amex, Apple Pay</span>
+						<label class="cf-label" style="display:block;margin-bottom:6px;">Payment Method</label>
+						${totals.dueNow <= 0 ? noticeHtml('success', 'Nothing to pay — your booking is free.') : (gateways.length === 0 ? noticeHtml('error', 'Online booking is temporarily unavailable. Please contact us to book.') : `
+							<div class="cf-gateway-grid">
+								${gatewayCardsHtml(gateways, state.paymentMethod, 'data-gateway')}
 							</div>
-							<div class="cf-gateway-card ${state.paymentMethod === 'paypal' ? 'is-selected' : ''}" data-gateway="paypal">
-								<div class="cf-gateway-top">
-									<span class="cf-gateway-name">${ICONS.paypal} PayPal Express</span>
-								</div>
-								<span class="cf-gateway-sub">Fast checkout with PayPal balance</span>
-							</div>
-							<div class="cf-gateway-card ${state.paymentMethod === 'onsite' ? 'is-selected' : ''}" data-gateway="onsite">
-								<div class="cf-gateway-top">
-									<span class="cf-gateway-name">${ICONS.building} Pay at Venue</span>
-								</div>
-								<span class="cf-gateway-sub">Reserve slot now, settle in person</span>
-							</div>
-						</div>
+							${state.paymentMethod === 'stripe' || state.paymentMethod === 'paypal' ? `<p style="font-size:12px;color:var(--cf-text-muted);margin:10px 0 0 0;display:flex;align-items:center;gap:6px;">${ICONS.shield} You will be taken to ${state.paymentMethod === 'stripe' ? 'Stripe' : 'PayPal'} to pay ${money(totals.dueNow)} securely. Your slot is held for ${esc(settings.hold_minutes || cfg.holdMinutes)} minutes.</p>` : ''}
+						`)}
 					</div>
 				`;
 			}
 
-			// STEP 5: CONFIRMATION RECEIPT & CALENDAR SYNC
-			else if (state.step === 5 && state.receipt) {
+			// STEP 5: CONFIRMATION / PAYMENT OUTCOME
+			else if (state.step === 5) {
 				const r = state.receipt;
-				const ps = r.payment_session || {};
-				stageBodyHtml = `
-					<div class="cf-receipt-card">
-						<div class="cf-receipt-check-circle">${ICONS.check}</div>
-						<h3 style="margin:0 0 6px 0;font-size:21px;font-weight:800;letter-spacing:-0.02em;">${esc(r.service_name)}</h3>
-						<p style="margin:0;color:var(--cf-text-secondary);font-size:14px;">
-							${esc(formatReadableDate(r.booking_date))} at <strong>${esc(r.start_time)}</strong> with <strong>${esc(r.employee_name)}</strong>
-						</p>
-						<div class="cf-receipt-code">${esc(r.booking_code)}</div>
-						<p style="font-size:12.5px;color:var(--cf-text-muted);max-width:440px;margin:0 auto 20px auto;">
-							Keep your Booking Code to reschedule or cancel anytime via the Self-Service Customer Portal.
-						</p>
+				const isConfirmed = r && r.status === 'confirmed';
+				const isPendingHold = r && r.status === 'pending';
+				const onlineGateways = gateways.filter((g) => g === 'stripe' || g === 'paypal');
 
-						${ps.mode === 'sandbox_simulation' ? `
-							<div style="margin:0 auto 20px auto;max-width:460px;padding:14px 16px;background:var(--cf-accent-soft);border:1px solid rgba(79,70,229,0.25);border-radius:12px;">
-								<p style="margin:0 0 10px 0;font-size:12.5px;color:var(--cf-accent-brand);font-weight:600;">
-									${esc(r.payment_method.toUpperCase())} Express Checkout Ready — Amount Due: ${money(r.pricing.due_now)}
+				let outcomeBanner = '';
+				if (state.outcome === 'redirecting') {
+					outcomeBanner = noticeHtml('info', `${ICONS.shield} Taking you to ${state.paymentMethod === 'paypal' ? 'PayPal' : 'Stripe'} to complete your payment…`);
+				} else if (isConfirmed && state.outcome === 'paid') {
+					outcomeBanner = noticeHtml('success', `${ICONS.check} Payment received — thank you! A confirmation email is on its way.`);
+				} else if (isConfirmed) {
+					outcomeBanner = noticeHtml('success', `${ICONS.check} You're booked! A confirmation email is on its way.`);
+				} else if (state.outcome === 'pending') {
+					outcomeBanner = noticeHtml('info', esc(state.outcomeMsg || 'Your payment is being processed. We will email you as soon as it clears.'));
+				} else if (state.outcome === 'expired' || (r && r.status === 'cancelled')) {
+					outcomeBanner = noticeHtml('error', esc(state.outcomeMsg || 'This booking is no longer reserved. Please choose a new time.'));
+				} else if (state.outcome === 'cancelled' || state.outcome === 'failed') {
+					outcomeBanner = noticeHtml('error', esc(state.outcomeMsg || (state.outcome === 'cancelled' ? 'Payment was cancelled — your booking is not confirmed yet.' : 'We could not confirm your payment.')));
+				}
+
+				if (!r) {
+					stageBodyHtml = `
+						<div class="cf-receipt-card">
+							${outcomeBanner}
+							${state.outcome === 'redirecting' ? '' : `
+								<p style="color:var(--cf-text-secondary);font-size:14px;">
+									${state.outcomeRef ? `Reference <strong>${esc(state.outcomeRef)}</strong>. ` : ''}Check your email for details, or look up your booking in the customer portal.
 								</p>
-								<button type="button" class="cf-btn cf-btn-primary" id="cf-sim-pay-btn">${ICONS.shield} Authorize ${esc(r.payment_method.toUpperCase())} Payment (${money(r.pricing.due_now)})</button>
-							</div>
-						` : ''}
-
-						<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
-							${r.calendar_links && r.calendar_links.google ? `<a href="${esc(r.calendar_links.google)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">${ICONS.calendar} Google Calendar</a>` : ''}
-							${r.calendar_links && r.calendar_links.outlook ? `<a href="${esc(r.calendar_links.outlook)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">${ICONS.calendar} Outlook Calendar</a>` : ''}
-							<button type="button" class="cf-btn cf-btn-secondary" id="cf-download-ics-btn">${ICONS.download} Download .ICS</button>
-							<button type="button" class="cf-btn cf-btn-secondary" id="cf-book-another-btn">+ Schedule Another</button>
+								<button type="button" class="cf-btn cf-btn-primary" id="cf-book-another-btn">Start a New Booking</button>
+							`}
 						</div>
-					</div>
-				`;
+					`;
+				} else {
+					stageBodyHtml = `
+						<div class="cf-receipt-card" data-booking-status="${esc(r.status)}">
+							${outcomeBanner}
+							${isConfirmed ? `<div class="cf-receipt-check-circle">${ICONS.check}</div>` : ''}
+							<h3 style="margin:0 0 6px 0;font-size:21px;font-weight:800;letter-spacing:-0.02em;">${esc(r.service_name)}</h3>
+							<p style="margin:0;color:var(--cf-text-secondary);font-size:14px;">
+								${esc(formatReadableDate(r.booking_date))} at <strong>${esc(r.start_time)}</strong> with <strong>${esc(r.employee_name)}</strong>
+							</p>
+							<div class="cf-receipt-code" data-testid="cf-booking-code">${esc(r.booking_code)}</div>
+							<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 16px 0;">
+								<span class="cf-meta-pill">Total ${money(r.total_amount)}</span>
+								<span class="cf-meta-pill ${Number(r.paid_amount) > 0 ? 'is-success' : ''}">Paid ${money(r.paid_amount)}</span>
+								${Number(r.balance_due) > 0 ? `<span class="cf-meta-pill is-deposit">Balance due ${money(r.balance_due)}</span>` : ''}
+							</div>
+							${r.recurring_created ? `<p style="font-size:12.5px;color:var(--cf-text-secondary);margin:0 0 12px 0;">${ICONS.repeat} ${esc(r.recurring_created)} more session(s) in this series were reserved${(r.recurring_skipped || []).length ? `; unavailable dates skipped: ${esc(r.recurring_skipped.join(', '))}` : ''}.</p>` : ''}
+
+							${isPendingHold && state.outcome !== 'redirecting' && state.outcome !== 'pending' ? `
+								<div style="margin:0 auto 18px auto;max-width:480px;padding:14px 16px;background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:12px;">
+									<p style="margin:0 0 10px 0;font-size:13px;font-weight:600;">Complete your payment of ${money(r.payment_due || r.balance_due)} to confirm this booking${r.hold_expires_at ? ` before ${esc(new Date(r.hold_expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}` : ''}.</p>
+									<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+										${onlineGateways.map((g) => `<button type="button" class="cf-btn cf-btn-primary" data-retry-gateway="${g}" ${state.busy ? 'disabled' : ''}>${ICONS[GATEWAY_INFO[g].icon]} Pay with ${g === 'stripe' ? 'Card' : 'PayPal'}</button>`).join('')}
+										<button type="button" class="cf-btn cf-btn-danger" id="cf-abandon-btn" ${state.busy ? 'disabled' : ''}>Cancel Booking</button>
+									</div>
+								</div>
+							` : ''}
+
+							${isConfirmed ? `
+								<p style="font-size:12.5px;color:var(--cf-text-muted);max-width:440px;margin:0 auto 20px auto;">
+									Keep your booking code — you can reschedule or cancel from the link in your confirmation email${Number(r.notice_hours) > 0 ? ` (up to ${esc(r.notice_hours)} hours before your appointment)` : ''}.
+								</p>
+								<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+									${r.calendar_links && r.calendar_links.google ? `<a href="${esc(r.calendar_links.google)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">${ICONS.calendar} Google Calendar</a>` : ''}
+									${r.calendar_links && r.calendar_links.outlook ? `<a href="${esc(r.calendar_links.outlook)}" target="_blank" rel="noopener" class="cf-btn cf-btn-secondary">${ICONS.calendar} Outlook Calendar</a>` : ''}
+									${r.ics_content ? `<button type="button" class="cf-btn cf-btn-secondary" id="cf-download-ics-btn">${ICONS.download} Download .ICS</button>` : ''}
+								</div>
+							` : ''}
+							${state.outcome !== 'redirecting' ? `<div style="margin-top:14px;"><button type="button" class="cf-btn cf-btn-secondary" id="cf-book-another-btn">+ Schedule Another</button></div>` : ''}
+						</div>
+					`;
+				}
 			}
 
 			// Render Full Amelia 2.0 Left Vertical Stepper Sidebar + Right Main Stage
@@ -740,7 +921,7 @@
 											${state.selectedSlot ? `
 												<div class="cf-vstep-chip">
 													<strong>${esc(formatReadableDate(state.date))}</strong>
-													<span>${esc(state.selectedSlot.label)} (${esc(detectedTz)})</span>
+													<span>${esc(state.selectedSlot.label)}</span>
 												</div>
 											` : ''}
 										</div>
@@ -853,6 +1034,11 @@
 					state.serviceId = parseInt(card.dataset.selectService, 10);
 					state.selectedExtras = {};
 					state.persons = 1;
+					state.appliedCoupon = null;
+					const allowed = employeesForService(getCurrentService());
+					if (state.employeeId && !allowed.some((e) => Number(e.id) === Number(state.employeeId))) {
+						state.employeeId = 0;
+					}
 					render();
 				});
 			});
@@ -1022,7 +1208,14 @@
 			}
 
 			async function triggerCouponCheck(codeToValidate) {
+				codeToValidate = String(codeToValidate || '').trim();
 				state.couponInput = codeToValidate;
+				if (!codeToValidate) {
+					state.appliedCoupon = null;
+					state.errorMsg = '';
+					render();
+					return;
+				}
 				const totals = calculateTotals();
 				try {
 					const res = await apiFetch('/coupons/validate', {
@@ -1036,12 +1229,6 @@
 				}
 				render();
 			}
-
-			el.querySelectorAll('[data-quick-coupon]').forEach((chip) => {
-				chip.addEventListener('click', () => {
-					triggerCouponCheck(chip.dataset.quickCoupon);
-				});
-			});
 
 			const applyCouponBtn = el.querySelector('#cf-apply-coupon-btn');
 			if (applyCouponBtn) {
@@ -1058,9 +1245,16 @@
 			});
 
 			el.querySelectorAll('[data-gateway]').forEach((card) => {
-				card.addEventListener('click', () => {
+				const pick = () => {
 					state.paymentMethod = card.dataset.gateway;
 					render();
+				};
+				card.addEventListener('click', pick);
+				card.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault();
+						pick();
+					}
 				});
 			});
 
@@ -1090,11 +1284,41 @@
 			const submitBtn = el.querySelector('#cf-submit-booking-btn');
 			if (submitBtn) {
 				submitBtn.addEventListener('click', async () => {
-					if (!state.customer.first_name || !state.customer.email) {
-						state.errorMsg = 'Please enter your First Name and Email Address to complete your booking.';
+					if (state.submitting) return;
+					// Pull the latest values straight from the form (select defaults never fire "change").
+					el.querySelectorAll('.cf-custom-field-input').forEach((inp) => {
+						state.customFields[inp.dataset.cfId] = inp.value;
+					});
+					const srvNow = getCurrentService();
+					const missing = ((srvNow && srvNow.custom_fields) || []).filter((f) => f.required && !String(state.customFields[f.id] || '').trim());
+					const email = String(state.customer.email || '').trim();
+					if (!String(state.customer.first_name || '').trim() || !email) {
+						state.errorMsg = 'Please enter your first name and email address.';
 						render();
 						return;
 					}
+					if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+						state.errorMsg = 'Please enter a valid email address.';
+						render();
+						return;
+					}
+					if (missing.length) {
+						state.errorMsg = `Please fill in: ${missing.map((f) => f.label).join(', ')}.`;
+						render();
+						return;
+					}
+					const totalsNow = calculateTotals();
+					if (totalsNow.dueNow > 0 && !state.paymentMethod) {
+						state.errorMsg = 'Please choose a payment method.';
+						render();
+						return;
+					}
+					if (!state.selectedSlot) {
+						state.errorMsg = 'Please go back and choose a time slot.';
+						render();
+						return;
+					}
+
 					state.submitting = true;
 					state.errorMsg = '';
 					render();
@@ -1107,7 +1331,7 @@
 							method: 'POST',
 							body: JSON.stringify({
 								service_id: state.serviceId,
-								employee_id: state.selectedSlot ? state.selectedSlot.employee_id : state.employeeId,
+								employee_id: state.selectedSlot.employee_id || state.employeeId,
 								booking_date: state.date,
 								start_time: state.selectedSlot.time,
 								persons: state.persons,
@@ -1117,7 +1341,7 @@
 								pay_mode: state.payMode,
 								payment_method: state.paymentMethod,
 								customer: state.customer,
-								return_url: window.location.href,
+								return_url: cleanReturnUrl(),
 								recurring: {
 									enabled: state.recurringEnabled,
 									frequency: state.recurringFreq,
@@ -1126,29 +1350,78 @@
 							}),
 						});
 						state.receipt = res;
+						state.manageToken = res.manage_token || '';
 						state.step = 5;
+						const ps = res.payment_session || {};
+						if (ps.mode === 'redirect' && ps.checkout_url) {
+							state.outcome = 'redirecting';
+							state.submitting = false;
+							render();
+							redirectToCheckout(ps, res.booking_code, { type: 'appointment', token: res.manage_token, gateway: ps.gateway });
+							return;
+						}
+						state.outcome = res.status === 'confirmed' ? 'confirmed' : '';
 					} catch (e) {
 						state.errorMsg = e.message;
+						if (e.code === 'cf_slot_taken') {
+							state.selectedSlot = null;
+						}
 					} finally {
 						state.submitting = false;
-						render();
+						if (state.outcome !== 'redirecting') render();
 					}
 				});
 			}
 
-			const simPayBtn = el.querySelector('#cf-sim-pay-btn');
-			if (simPayBtn && state.receipt) {
-				simPayBtn.addEventListener('click', async () => {
-					simPayBtn.textContent = 'Verifying Transaction...';
-					await apiFetch('/payments/simulate-complete', {
-						method: 'POST',
-						body: JSON.stringify({
-							booking_code: state.receipt.booking_code,
-							gateway: state.receipt.payment_method,
-						}),
-					});
-					simPayBtn.innerHTML = `${ICONS.check} Payment Captured & Verified`;
-					simPayBtn.disabled = true;
+			// Retry payment (optionally switching gateway) for a booking still on hold
+			el.querySelectorAll('[data-retry-gateway]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					if (!state.manageToken || state.busy) return;
+					state.busy = true;
+					render();
+					try {
+						const res = await apiFetch('/payments/retry', {
+							method: 'POST',
+							body: JSON.stringify({ manage_token: state.manageToken, gateway: btn.dataset.retryGateway, return_url: cleanReturnUrl() }),
+						});
+						const ps = res.payment_session || {};
+						if (ps.mode === 'redirect' && ps.checkout_url) {
+							state.paymentMethod = ps.gateway;
+							state.outcome = 'redirecting';
+							render();
+							redirectToCheckout(ps, state.receipt.booking_code, { type: 'appointment', token: state.manageToken, gateway: ps.gateway });
+							return;
+						}
+					} catch (e) {
+						state.outcome = 'failed';
+						state.outcomeMsg = e.message;
+						await refreshReceipt();
+					}
+					state.busy = false;
+					render();
+				});
+			});
+
+			const abandonBtn = el.querySelector('#cf-abandon-btn');
+			if (abandonBtn) {
+				abandonBtn.addEventListener('click', async () => {
+					if (!state.manageToken || state.busy) return;
+					state.busy = true;
+					render();
+					try {
+						await apiFetch('/portal/customer/action', {
+							method: 'POST',
+							body: JSON.stringify({ manage_token: state.manageToken, action: 'cancel' }),
+						});
+						forgetPending(state.receipt.booking_code);
+						state.outcome = 'expired';
+						state.outcomeMsg = 'Your booking was cancelled and the time slot released.';
+						await refreshReceipt();
+					} catch (e) {
+						state.outcomeMsg = e.message;
+					}
+					state.busy = false;
+					render();
 				});
 			}
 
@@ -1164,8 +1437,53 @@
 				anotherBtn.addEventListener('click', () => {
 					state.step = 1;
 					state.receipt = null;
+					state.outcome = '';
+					state.outcomeMsg = '';
+					state.manageToken = '';
+					state.selectedSlot = null;
+					state.appliedCoupon = null;
+					state.couponInput = '';
+					state.errorMsg = '';
 					render();
 				});
+			}
+		}
+
+		async function refreshReceipt() {
+			if (!state.manageToken) return;
+			try {
+				const fresh = await apiFetch('/bookings/status', {
+					method: 'POST',
+					body: JSON.stringify({ manage_token: state.manageToken }),
+				});
+				state.receipt = Object.assign({}, state.receipt || {}, fresh);
+			} catch (e) {
+				/* keep what we have */
+			}
+		}
+
+		// Returning from Stripe / PayPal?
+		const ret = claimPaymentReturn('appointment');
+		if (ret) {
+			state.step = 5;
+			state.outcome = ret.result;
+			state.outcomeRef = ret.reference;
+			const messages = {
+				paid: '',
+				pending: 'Your payment is being processed. We will email you as soon as it clears.',
+				cancelled: 'Payment was cancelled — your booking is not confirmed yet. You can try again below.',
+				failed: 'We could not confirm your payment. No booking was confirmed — you can try again below.',
+				expired: 'Your reservation hold expired before payment was completed. Please choose a new time.',
+			};
+			state.outcomeMsg = messages[ret.result] || '';
+			if (ret.pending && ret.pending.token) {
+				state.manageToken = ret.pending.token;
+				state.paymentMethod = ret.pending.gateway || state.paymentMethod;
+				el.innerHTML = '<div class="cf-panel" style="padding:28px;text-align:center;">Checking your payment…</div>';
+				await refreshReceipt();
+				if (state.receipt && state.receipt.status !== 'pending') {
+					forgetPending(ret.reference);
+				}
 			}
 		}
 
@@ -1224,7 +1542,7 @@
 									</div>
 									<div style="padding-top:14px;border-top:1px solid var(--cf-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
 										<div class="cf-avatar-stack" title="Assigned Specialists">
-											${employees.slice(0, 3).map((e, i) => `
+											${employees.filter((e) => !(s.employee_ids || []).length || s.employee_ids.map(Number).indexOf(Number(e.id)) !== -1).slice(0, 3).map((e, i) => `
 												<span class="cf-avatar" style="background:${esc(e.badge_color || AVATAR_COLORS[i])};">${esc(initials(e.first_name, e.last_name))}</span>
 											`).join('')}
 										</div>
@@ -1265,19 +1583,64 @@
 		}
 
 		render();
+
+		// Back from Stripe/PayPal on a page that only has the catalog: open the wizard to show the outcome.
+		if (/[?&]cf_payment_result=/.test(window.location.search) && !document.querySelector('.cf-wizard-mount')) {
+			const drawer = el.querySelector('#cf-catalog-drawer');
+			if (drawer) mountBookingWizard(drawer);
+		}
 	}
 
 	// =========================================================================
 	// 3. AMELIA 2.0 EVENTS & WORKSHOPS CALENDAR WITH EDITORIAL DATE LEAFS
 	// =========================================================================
 	async function mountEventsCalendar(el) {
-		const data = await apiFetch('/events');
-		const events = data.events || [];
+		let data;
+		try {
+			data = await apiFetch('/events');
+		} catch (e) {
+			el.innerHTML = `<div class="cf-panel"><p>Unable to load events: ${esc(e.message)}</p></div>`;
+			return;
+		}
+		const limit = parseInt(el.dataset.cfLimit || '0', 10);
+		let events = data.events || [];
+		if (limit > 0) events = events.slice(0, limit);
+		const gateways = availableGateways(data.settings);
+
+		const form = { tickets: 1, name: '', email: '', phone: '', method: gateways[0] || '' };
 		let activeEventId = null;
-		let ticketReceipt = null;
+		let ticket = null; // last ticket summary (+ token)
+		let banner = null; // { kind, text }
+		let busy = false;
+
+		async function reload() {
+			try {
+				const fresh = await apiFetch('/events');
+				events = fresh.events || [];
+				if (limit > 0) events = events.slice(0, limit);
+			} catch (e) {
+				/* keep old list */
+			}
+		}
 
 		function render() {
 			el.innerHTML = `
+				${banner ? noticeHtml(banner.kind, esc(banner.text)) : ''}
+				${ticket ? `
+					<div class="cf-service-card ${ticket.status === 'confirmed' ? 'is-selected' : ''}" style="margin-bottom:20px;cursor:default;flex-wrap:wrap;" data-ticket-status="${esc(ticket.status)}">
+						<div>
+							<h4 class="cf-card-title">${ticket.status === 'confirmed' ? ICONS.check + ' Your seat is confirmed' : 'Ticket reservation ' + esc(ticket.status)} — ${esc(ticket.ticket_code)}</h4>
+							<p class="cf-card-desc" style="margin:0;">${esc(ticket.event_title)} on ${esc(formatReadableDate(ticket.event_date))} • ${esc(ticket.tickets)} ticket(s) • Paid ${money(ticket.paid_amount)} of ${money(ticket.total_price)}</p>
+						</div>
+						${ticket.status === 'pending' && ticket.token ? `
+							<div style="display:flex;gap:8px;flex-wrap:wrap;">
+								${gateways.filter((g) => g !== 'onsite').map((g) => `<button type="button" class="cf-btn cf-btn-primary" data-ev-retry="${g}" ${busy ? 'disabled' : ''}>Pay with ${g === 'stripe' ? 'Card' : 'PayPal'}</button>`).join('')}
+								<button type="button" class="cf-btn cf-btn-danger" id="cf-ev-abandon" ${busy ? 'disabled' : ''}>Release Seats</button>
+							</div>
+						` : ''}
+					</div>
+				` : ''}
+				${events.length === 0 ? '<div class="cf-service-card" style="cursor:default;"><p class="cf-card-desc" style="margin:0;">No upcoming events right now — please check back soon.</p></div>' : ''}
 				<div class="cf-catalog-grid">
 					${events.map((ev) => {
 						const max = Math.max(1, Number(ev.max_capacity));
@@ -1285,8 +1648,11 @@
 						const remaining = Math.max(0, max - booked);
 						const pct = Math.min(100, Math.round((booked / max) * 100));
 						const leaf = parseDateLead(ev.event_date);
+						const price = Number(ev.price);
+						const isOpen = activeEventId === Number(ev.id);
+						const total = price * form.tickets;
 						return `
-							<div class="cf-catalog-card">
+							<div class="cf-catalog-card" data-event-id="${esc(ev.id)}">
 								<div class="cf-catalog-color-bar" style="background:${esc(ev.color || '#4f46e5')};"></div>
 								<div>
 									<div class="cf-event-header-row">
@@ -1296,8 +1662,8 @@
 										</div>
 										<div style="flex:1;">
 											<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-												<span class="cf-meta-pill">${ICONS.clock} ${esc(ev.start_time.slice(0, 5))} – ${esc(ev.end_time.slice(0, 5))}</span>
-												<span class="cf-card-price">${money(ev.price)}</span>
+												<span class="cf-meta-pill">${ICONS.clock} ${esc(String(ev.start_time).slice(0, 5))} – ${esc(String(ev.end_time).slice(0, 5))}</span>
+												<span class="cf-card-price">${price > 0 ? money(price) : 'Free'}</span>
 											</div>
 											<h3 class="cf-card-title" style="font-size:16.5px;">${esc(ev.title)}</h3>
 										</div>
@@ -1309,52 +1675,166 @@
 										${ev.location_name ? `<span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.mapPin} ${esc(ev.location_name)}</span>` : ''}
 									</div>
 								</div>
-								${activeEventId === Number(ev.id) ? `
+								${isOpen ? `
 									<div style="padding-top:14px;border-top:1px solid var(--cf-border);display:flex;flex-direction:column;gap:8px;">
-										<input type="text" class="cf-input" id="cf-ev-name" placeholder="Attendee Full Name *" />
-										<input type="email" class="cf-input" id="cf-ev-email" placeholder="Attendee Email Address *" />
-										<button type="button" class="cf-btn cf-btn-primary" id="cf-confirm-ev-btn" data-id="${esc(ev.id)}">Confirm Seat Pass (${money(ev.price)}) ${ICONS.arrowRight}</button>
+										<div style="display:flex;align-items:center;justify-content:space-between;">
+											<span class="cf-label">Tickets</span>
+											<div class="cf-qty-stepper">
+												<button type="button" class="cf-qty-btn" id="cf-ev-minus">−</button>
+												<span class="cf-qty-val" id="cf-ev-qty">${form.tickets}</span>
+												<button type="button" class="cf-qty-btn" id="cf-ev-plus" data-max="${Math.min(remaining, 10)}">+</button>
+											</div>
+										</div>
+										<input type="text" class="cf-input" id="cf-ev-name" placeholder="Attendee full name *" value="${esc(form.name)}" />
+										<input type="email" class="cf-input" id="cf-ev-email" placeholder="Email address *" value="${esc(form.email)}" />
+										<input type="tel" class="cf-input" id="cf-ev-phone" placeholder="Phone (optional)" value="${esc(form.phone)}" />
+										${total > 0 ? (gateways.length ? `<div class="cf-gateway-grid">${gatewayCardsHtml(gateways, form.method, 'data-ev-gateway')}</div>` : noticeHtml('error', 'Online booking is temporarily unavailable.')) : ''}
+										<div style="display:flex;gap:8px;">
+											<button type="button" class="cf-btn cf-btn-secondary" id="cf-ev-close">Close</button>
+											<button type="button" class="cf-btn cf-btn-primary" id="cf-confirm-ev-btn" style="flex:1;" ${busy || (total > 0 && !gateways.length) ? 'disabled' : ''}>
+												${busy ? 'Processing…' : (total > 0 ? `${form.method === 'onsite' ? 'Reserve' : 'Pay'} ${money(total)}` : 'Reserve Free Seat')} ${ICONS.arrowRight}
+											</button>
+										</div>
 									</div>
 								` : `
 									<button type="button" class="cf-btn cf-btn-primary" data-open-ev="${esc(ev.id)}" ${remaining === 0 ? 'disabled' : ''}>
-										${remaining === 0 ? 'Workshop Sold Out' : 'Reserve Workshop Seat'} ${ICONS.arrowRight}
+										${remaining === 0 ? 'Sold Out' : 'Reserve a Seat'} ${ICONS.arrowRight}
 									</button>
 								`}
 							</div>
 						`;
 					}).join('')}
 				</div>
-				${ticketReceipt ? `
-					<div class="cf-service-card is-selected" style="margin-top:20px;">
-						<div>
-							<h4 class="cf-card-title">${ICONS.check} Event Pass Confirmed — Reference ${esc(ticketReceipt.ticket_code)}</h4>
-							<p class="cf-card-desc" style="margin:0;">${esc(ticketReceipt.event_title)} on ${esc(formatReadableDate(ticketReceipt.event_date))}</p>
-						</div>
-					</div>
-				` : ''}
 			`;
 
 			el.querySelectorAll('[data-open-ev]').forEach((b) => {
 				b.addEventListener('click', () => {
 					activeEventId = parseInt(b.dataset.openEv, 10);
+					form.tickets = 1;
+					banner = null;
 					render();
 				});
+			});
+			const close = el.querySelector('#cf-ev-close');
+			if (close) close.addEventListener('click', () => { activeEventId = null; render(); });
+
+			['name', 'email', 'phone'].forEach((k) => {
+				const inp = el.querySelector('#cf-ev-' + k);
+				if (inp) inp.addEventListener('input', () => { form[k] = inp.value; });
+			});
+			const minus = el.querySelector('#cf-ev-minus');
+			if (minus) minus.addEventListener('click', () => { form.tickets = Math.max(1, form.tickets - 1); render(); });
+			const plus = el.querySelector('#cf-ev-plus');
+			if (plus) plus.addEventListener('click', () => { form.tickets = Math.min(Math.max(1, parseInt(plus.dataset.max, 10)), form.tickets + 1); render(); });
+			el.querySelectorAll('[data-ev-gateway]').forEach((c) => {
+				c.addEventListener('click', () => { form.method = c.dataset.evGateway; render(); });
 			});
 
 			const confirmBtn = el.querySelector('#cf-confirm-ev-btn');
 			if (confirmBtn) {
 				confirmBtn.addEventListener('click', async () => {
-					const name = (el.querySelector('#cf-ev-name') || {}).value || '';
-					const email = (el.querySelector('#cf-ev-email') || {}).value || '';
-					if (!name || !email) return;
-					const res = await apiFetch('/events/book', {
-						method: 'POST',
-						body: JSON.stringify({ event_id: activeEventId, tickets: 1, name, email }),
-					});
-					ticketReceipt = res;
-					activeEventId = null;
+					if (busy) return;
+					if (!form.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+						banner = { kind: 'error', text: 'Please enter the attendee name and a valid email address.' };
+						render();
+						return;
+					}
+					busy = true;
+					banner = null;
+					render();
+					try {
+						const res = await apiFetch('/events/book', {
+							method: 'POST',
+							body: JSON.stringify({
+								event_id: activeEventId,
+								tickets: form.tickets,
+								name: form.name,
+								email: form.email,
+								phone: form.phone,
+								payment_method: form.method,
+								return_url: cleanReturnUrl(),
+							}),
+						});
+						const ps = res.payment_session || {};
+						ticket = Object.assign({ paid_amount: 0, token: res.manage_token }, res);
+						if (ps.mode === 'redirect' && ps.checkout_url) {
+							banner = { kind: 'info', text: `Taking you to ${ps.gateway === 'paypal' ? 'PayPal' : 'Stripe'} to complete your payment…` };
+							render();
+							redirectToCheckout(ps, res.ticket_code, { type: 'event', token: res.manage_token, gateway: ps.gateway });
+							return;
+						}
+						banner = { kind: 'success', text: 'Your seat is reserved! A confirmation email is on its way.' };
+						activeEventId = null;
+						await reload();
+					} catch (e) {
+						banner = { kind: 'error', text: e.message };
+					}
+					busy = false;
 					render();
 				});
+			}
+
+			el.querySelectorAll('[data-ev-retry]').forEach((b) => {
+				b.addEventListener('click', async () => {
+					busy = true;
+					render();
+					try {
+						const res = await apiFetch('/payments/retry', {
+							method: 'POST',
+							body: JSON.stringify({ manage_token: ticket.token, gateway: b.dataset.evRetry, return_url: cleanReturnUrl() }),
+						});
+						const ps = res.payment_session || {};
+						if (ps.checkout_url) {
+							redirectToCheckout(ps, ticket.ticket_code, { type: 'event', token: ticket.token, gateway: ps.gateway });
+							return;
+						}
+					} catch (e) {
+						banner = { kind: 'error', text: e.message };
+					}
+					busy = false;
+					render();
+				});
+			});
+
+			const abandon = el.querySelector('#cf-ev-abandon');
+			if (abandon) {
+				abandon.addEventListener('click', async () => {
+					busy = true;
+					render();
+					try {
+						await apiFetch('/portal/customer/action', { method: 'POST', body: JSON.stringify({ manage_token: ticket.token, action: 'cancel' }) });
+						forgetPending(ticket.ticket_code);
+						banner = { kind: 'info', text: 'Your reservation was released.' };
+						ticket = null;
+						await reload();
+					} catch (e) {
+						banner = { kind: 'error', text: e.message };
+					}
+					busy = false;
+					render();
+				});
+			}
+		}
+
+		const ret = claimPaymentReturn('event');
+		if (ret) {
+			const msgs = {
+				paid: { kind: 'success', text: 'Payment received — your seat is confirmed! A confirmation email is on its way.' },
+				pending: { kind: 'info', text: 'Your payment is being processed. We will email your ticket once it clears.' },
+				cancelled: { kind: 'error', text: 'Payment was cancelled — your seat is held for a short time. You can pay below or release it.' },
+				failed: { kind: 'error', text: 'We could not confirm your payment. You can try again below.' },
+				expired: { kind: 'error', text: 'Your seat hold expired before payment was completed. Please book again.' },
+			};
+			banner = msgs[ret.result] || null;
+			if (ret.pending && ret.pending.token) {
+				try {
+					const st = await apiFetch('/bookings/status', { method: 'POST', body: JSON.stringify({ manage_token: ret.pending.token }) });
+					ticket = Object.assign({ token: ret.pending.token }, st);
+					if (st.status !== 'pending') forgetPending(ret.reference);
+				} catch (e) {
+					/* ignore */
+				}
+				await reload();
 			}
 		}
 
@@ -1368,149 +1848,296 @@
 		let appointments = null;
 		let error = '';
 		let message = '';
+		let busy = false;
+		let lookup = { email: '', code: '' };
+		let primaryToken = '';
+		const resched = {}; // token -> { open, date, slots, loading, time }
 
-		async function loadDefaultBookings(email, code) {
+		const STATUS_LABEL = { pending: 'Awaiting payment', confirmed: 'Confirmed', cancelled: 'Cancelled', completed: 'Completed', no_show: 'No-show' };
+
+		async function load(body) {
 			error = '';
+			busy = true;
+			render();
 			try {
-				const res = await apiFetch('/portal/customer', {
-					method: 'POST',
-					body: JSON.stringify({ email, booking_code: code }),
-				});
+				const res = await apiFetch('/portal/customer', { method: 'POST', body: JSON.stringify(body) });
 				appointments = res.appointments || [];
+				if (appointments[0]) primaryToken = appointments[0].manage_token;
 			} catch (e) {
 				error = e.message;
-				appointments = [];
+				appointments = null;
 			}
+			busy = false;
 			render();
+		}
+
+		function reloadCurrent() {
+			if (primaryToken) return load({ manage_token: primaryToken });
+			return load({ email: lookup.email, booking_code: lookup.code });
+		}
+
+		async function fetchSlots(a) {
+			const r = resched[a.manage_token];
+			r.loading = true;
+			r.slots = [];
+			r.time = '';
+			render();
+			try {
+				const q = new URLSearchParams({
+					service_id: String(a.service_id),
+					employee_id: String(a.employee_id),
+					date: r.date,
+					persons: String(a.persons || 1),
+					manage_token: a.manage_token,
+				});
+				const res = await apiFetch('/slots?' + q.toString());
+				r.slots = res.slots || [];
+			} catch (e) {
+				r.slots = [];
+			}
+			r.loading = false;
+			render();
+		}
+
+		function apptCard(a) {
+			const r = resched[a.manage_token];
+			const today = new Date().toISOString().slice(0, 10);
+			return `
+				<div class="cf-service-card" style="cursor:default;flex-wrap:wrap;" data-appt="${esc(a.booking_code)}">
+					<div style="flex:1;min-width:240px;">
+						<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+							<span class="cf-meta-pill" style="font-family:'JetBrains Mono',monospace;">${esc(a.booking_code)}</span>
+							<span class="cf-meta-pill ${a.status === 'confirmed' || a.status === 'completed' ? 'is-success' : ''}" data-testid="cf-portal-status">${esc(STATUS_LABEL[a.status] || a.status)}</span>
+							${Number(a.balance_due) > 0 && a.status !== 'cancelled' ? `<span class="cf-meta-pill is-deposit">Balance ${money(a.balance_due)}</span>` : ''}
+						</div>
+						<h4 class="cf-card-title">${esc(a.service_name)}</h4>
+						<p class="cf-card-desc" style="margin:0;">${ICONS.calendar} ${esc(formatReadableDate(a.booking_date))} at <strong>${esc(a.start_time)}</strong> • ${esc(a.employee_name)}</p>
+						${a.status === 'confirmed' && !a.can_modify ? `<p class="cf-card-desc" style="margin:6px 0 0 0;font-size:12px;">Changes are closed within ${esc(a.notice_hours)} hours of the appointment — please contact us.</p>` : ''}
+					</div>
+					<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+						${a.status === 'confirmed' && a.ics_content ? `<button type="button" class="cf-btn cf-btn-secondary" data-ics="${esc(a.manage_token)}" style="font-size:12px;padding:8px 13px;">${ICONS.download} .ICS</button>` : ''}
+						${a.status === 'confirmed' && a.can_modify ? `<button type="button" class="cf-btn cf-btn-secondary" data-resched-open="${esc(a.manage_token)}" style="font-size:12px;padding:8px 13px;">Reschedule</button>` : ''}
+						${(a.status === 'pending' || (a.status === 'confirmed' && a.can_modify)) ? `<button type="button" class="cf-btn cf-btn-danger" data-cancel="${esc(a.manage_token)}" style="font-size:12px;padding:8px 13px;" ${busy ? 'disabled' : ''}>Cancel</button>` : ''}
+					</div>
+					${r && r.open ? `
+						<div style="flex-basis:100%;margin-top:12px;padding:12px;background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:10px;">
+							<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+								<label class="cf-label" for="cf-rs-date-${esc(a.id)}">New date</label>
+								<input type="date" class="cf-input" id="cf-rs-date-${esc(a.id)}" data-rs-date="${esc(a.manage_token)}" min="${today}" value="${esc(r.date)}" style="width:170px;padding:7px 10px;font-size:12px;" />
+							</div>
+							${r.loading ? '<p class="cf-card-desc">Loading available times…</p>' : (r.slots.length ? `
+								<div class="cf-slots-matrix">
+									${r.slots.map((sl) => `<button type="button" class="cf-slot-btn ${r.time === sl.time ? 'is-selected' : ''}" data-rs-slot="${esc(a.manage_token)}" data-time="${esc(sl.time)}"><span>${esc(sl.label)}</span></button>`).join('')}
+								</div>
+							` : '<p class="cf-card-desc">No open times on this date — try another day.</p>')}
+							<div style="display:flex;gap:8px;margin-top:10px;">
+								<button type="button" class="cf-btn cf-btn-primary" data-rs-confirm="${esc(a.manage_token)}" ${!r.time || busy ? 'disabled' : ''}>Confirm New Time</button>
+								<button type="button" class="cf-btn cf-btn-secondary" data-rs-close="${esc(a.manage_token)}">Close</button>
+							</div>
+						</div>
+					` : ''}
+				</div>
+			`;
 		}
 
 		function render() {
 			el.innerHTML = `
-				<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;">
-					<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:20px;">
-						<div>
-							<h3 style="margin:0 0 4px 0;font-size:20px;font-weight:800;">Customer Self-Service Booking Portal</h3>
-							<p style="margin:0;font-size:13.5px;color:var(--cf-text-secondary);">Look up your appointments by email or reference code to reschedule, cancel, or export to your calendar.</p>
-						</div>
+				<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;display:block;">
+					<div style="margin-bottom:20px;">
+						<h3 style="margin:0 0 4px 0;font-size:20px;font-weight:800;">Manage Your Booking</h3>
+						<p style="margin:0;font-size:13.5px;color:var(--cf-text-secondary);">Enter the email address you booked with and your booking code (from your confirmation email) to view, reschedule or cancel.</p>
 					</div>
-					<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;padding:16px;background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:12px;">
-						<input type="email" class="cf-input" id="cf-p-email" value="daniel.mercer@example.com" placeholder="daniel.mercer@example.com" style="flex:1;min-width:220px;" />
-						<input type="text" class="cf-input" id="cf-p-code" placeholder="Booking Code (e.g. CF-100241)" style="max-width:220px;" />
-						<button type="button" class="cf-btn cf-btn-primary" id="cf-p-lookup-btn">Look Up Bookings ${ICONS.arrowRight}</button>
-					</div>
-					${error ? `<div style="padding:12px;background:var(--cf-danger-soft);color:var(--cf-danger);border-radius:10px;font-size:13px;margin-bottom:14px;">${esc(error)}</div>` : ''}
-					${message ? `<div style="padding:12px;background:var(--cf-success-soft);color:var(--cf-success);border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px;">${ICONS.check} ${esc(message)}</div>` : ''}
+					<form id="cf-p-form" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;padding:16px;background:var(--cf-bg-subtle);border:1px solid var(--cf-border);border-radius:12px;">
+						<input type="email" class="cf-input" id="cf-p-email" value="${esc(lookup.email)}" placeholder="Email address" autocomplete="email" required style="flex:1;min-width:220px;" />
+						<input type="text" class="cf-input" id="cf-p-code" value="${esc(lookup.code)}" placeholder="Booking code (e.g. CF-1A2B3C)" required style="max-width:240px;" />
+						<button type="submit" class="cf-btn cf-btn-primary" id="cf-p-lookup-btn" ${busy ? 'disabled' : ''}>Find Booking ${ICONS.arrowRight}</button>
+					</form>
+					${error ? noticeHtml('error', esc(error)) : ''}
+					${message ? noticeHtml('success', ICONS.check + ' ' + esc(message)) : ''}
 					<div class="cf-service-grid">
-						${(appointments || []).map((a) => `
-							<div class="cf-service-card" style="cursor:default;flex-wrap:wrap;">
-								<div>
-									<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-										<span class="cf-meta-pill" style="font-family:'JetBrains Mono',monospace;">${esc(a.booking_code)}</span>
-										<span class="cf-meta-pill ${a.status === 'confirmed' ? 'is-success' : ''}">${esc(a.status)}</span>
-									</div>
-									<h4 class="cf-card-title">${esc(a.service_name)}</h4>
-									<p class="cf-card-desc" style="margin:0;">${ICONS.calendar} ${esc(formatReadableDate(a.booking_date))} at <strong>${esc(a.start_time.slice(0, 5))}</strong> • Specialist: <strong>${esc(a.employee_name)}</strong></p>
-								</div>
-								<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-									<input type="date" class="cf-input" id="cf-resched-date-${esc(a.id)}" value="${esc(a.booking_date)}" style="width:148px;padding:7px 10px;font-size:12px;" />
-									<input type="time" class="cf-input" id="cf-resched-time-${esc(a.id)}" value="11:00" style="width:110px;padding:7px 10px;font-size:12px;" />
-									<button type="button" class="cf-btn cf-btn-secondary" data-resched="${esc(a.manage_token)}" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;">Reschedule</button>
-									${a.status !== 'cancelled' ? `<button type="button" class="cf-btn cf-btn-danger" data-cancel="${esc(a.manage_token)}" style="font-size:12px;padding:8px 13px;">Cancel Slot</button>` : ''}
-								</div>
-							</div>
-						`).join('')}
+						${(appointments || []).map(apptCard).join('')}
 					</div>
 				</div>
 			`;
 
-			const lookupBtn = el.querySelector('#cf-p-lookup-btn');
-			if (lookupBtn) {
-				lookupBtn.addEventListener('click', () => {
-					const email = (el.querySelector('#cf-p-email') || {}).value || '';
-					const code = (el.querySelector('#cf-p-code') || {}).value || '';
-					loadDefaultBookings(email, code);
-				});
-			}
-
-			el.querySelectorAll('[data-cancel]').forEach((btn) => {
-				btn.addEventListener('click', async () => {
-					try {
-						const res = await apiFetch('/portal/customer/action', {
-							method: 'POST',
-							body: JSON.stringify({ manage_token: btn.dataset.cancel, action: 'cancel' }),
-						});
-						message = res.message;
-					} catch (e) {
-						error = e.message;
-					}
+			const formEl = el.querySelector('#cf-p-form');
+			formEl.addEventListener('submit', (e) => {
+				e.preventDefault();
+				lookup = { email: el.querySelector('#cf-p-email').value.trim(), code: el.querySelector('#cf-p-code').value.trim() };
+				primaryToken = '';
+				message = '';
+				if (!lookup.email || !lookup.code) {
+					error = 'Please enter both your email address and booking code.';
 					render();
+					return;
+				}
+				load({ email: lookup.email, booking_code: lookup.code });
+			});
+
+			const find = (token) => (appointments || []).find((x) => x.manage_token === token);
+
+			el.querySelectorAll('[data-ics]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const a = find(btn.dataset.ics);
+					if (a) downloadIcsFile(a.booking_code, a.ics_content);
 				});
 			});
 
-			el.querySelectorAll('[data-resched]').forEach((btn) => {
+			el.querySelectorAll('[data-cancel]').forEach((btn) => {
 				btn.addEventListener('click', async () => {
-					const id = btn.dataset.id;
-					const newDate = (el.querySelector('#cf-resched-date-' + id) || {}).value;
-					const newTime = (el.querySelector('#cf-resched-time-' + id) || {}).value;
+					// eslint-disable-next-line no-alert
+					if (!window.confirm('Cancel this booking? This cannot be undone.')) return;
+					busy = true;
+					error = '';
+					message = '';
+					render();
 					try {
-						const res = await apiFetch('/portal/customer/action', {
-							method: 'POST',
-							body: JSON.stringify({
-								manage_token: btn.dataset.resched,
-								action: 'reschedule',
-								new_date: newDate,
-								new_time: newTime,
-							}),
-						});
-						message = res.message;
+						const res = await apiFetch('/portal/customer/action', { method: 'POST', body: JSON.stringify({ manage_token: btn.dataset.cancel, action: 'cancel' }) });
+						message = res.message || 'Your booking has been cancelled.';
 					} catch (e) {
 						error = e.message;
 					}
+					busy = false;
+					await reloadCurrent();
+				});
+			});
+
+			el.querySelectorAll('[data-resched-open]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const a = find(btn.dataset.reschedOpen);
+					resched[a.manage_token] = { open: true, date: a.booking_date, slots: [], loading: false, time: '' };
+					fetchSlots(a);
+				});
+			});
+			el.querySelectorAll('[data-rs-close]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					delete resched[btn.dataset.rsClose];
 					render();
+				});
+			});
+			el.querySelectorAll('[data-rs-date]').forEach((inp) => {
+				inp.addEventListener('change', () => {
+					const a = find(inp.dataset.rsDate);
+					resched[a.manage_token].date = inp.value;
+					fetchSlots(a);
+				});
+			});
+			el.querySelectorAll('[data-rs-slot]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					resched[btn.dataset.rsSlot].time = btn.dataset.time;
+					render();
+				});
+			});
+			el.querySelectorAll('[data-rs-confirm]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const token = btn.dataset.rsConfirm;
+					const r = resched[token];
+					busy = true;
+					error = '';
+					message = '';
+					render();
+					try {
+						const res = await apiFetch('/portal/customer/action', {
+							method: 'POST',
+							body: JSON.stringify({ manage_token: token, action: 'reschedule', new_date: r.date, new_time: r.time }),
+						});
+						message = res.message || 'Your booking was rescheduled.';
+						delete resched[token];
+					} catch (e) {
+						error = e.message;
+					}
+					busy = false;
+					await reloadCurrent();
 				});
 			});
 		}
 
-		loadDefaultBookings('daniel.mercer@example.com', '');
+		// Direct link from the confirmation email: ?cf_manage=<token>
+		let token = '';
+		try {
+			token = new URL(window.location.href).searchParams.get('cf_manage') || '';
+		} catch (e) {
+			token = '';
+		}
+		render();
+		if (/^[a-f0-9]{32}$/.test(token)) {
+			primaryToken = token;
+			load({ manage_token: token });
+		}
 	}
 
 	// =========================================================================
 	// 5. STAFF FRONT-END AGENDA PORTAL
 	// =========================================================================
 	async function mountStaffPortal(el) {
-		let data = await apiFetch('/portal/staff', { method: 'POST', body: JSON.stringify({}) });
+		let token = el.dataset.cfToken || '';
+		try {
+			token = new URL(window.location.href).searchParams.get('cf_staff') || token;
+		} catch (e) {
+			/* ignore */
+		}
+		const auth = token ? { token } : {};
+		let data = null;
+		let error = '';
+		let busy = false;
+
+		async function load() {
+			try {
+				data = await apiFetch('/portal/staff', { method: 'POST', body: JSON.stringify(auth) });
+				error = '';
+			} catch (e) {
+				data = null;
+				error = e.message;
+			}
+		}
 
 		function render() {
+			if (!data) {
+				el.innerHTML = `
+					<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;display:block;">
+						<h3 style="margin:0 0 8px 0;font-size:19px;font-weight:800;">Staff Portal</h3>
+						${noticeHtml('error', esc(error || 'Please log in to view your schedule.'))}
+						<p class="cf-card-desc">Use the personal portal link your administrator sent you, or log in with your WordPress account.</p>
+					</div>
+				`;
+				return;
+			}
 			const emp = data.employee || {};
 			const list = data.appointments || [];
 
 			el.innerHTML = `
-				<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;">
+				<div class="cf-amelia-shell cf-no-sidebar" style="min-height:auto;padding:32px;display:block;">
 					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:12px;">
 						<div style="display:flex;align-items:center;gap:12px;">
 							<div class="cf-avatar" style="width:46px;height:46px;background:#4f46e5;">${esc(initials(emp.first_name, emp.last_name))}</div>
 							<div>
-								<h3 style="margin:0;font-size:19px;font-weight:800;">Specialist Front-End Portal — ${esc(emp.first_name)} ${esc(emp.last_name)}</h3>
-								<p style="margin:2px 0 0 0;font-size:13px;color:var(--cf-text-secondary);">${esc(emp.title || '')} • Manage attendance without WP-Admin access</p>
+								<h3 style="margin:0;font-size:19px;font-weight:800;">${esc(emp.first_name)} ${esc(emp.last_name)} — My Schedule</h3>
+								<p style="margin:2px 0 0 0;font-size:13px;color:var(--cf-text-secondary);">${esc(emp.title || '')}</p>
 							</div>
 						</div>
 					</div>
+					${error ? noticeHtml('error', esc(error)) : ''}
+					${list.length === 0 ? '<p class="cf-card-desc">No upcoming appointments.</p>' : ''}
 					<div class="cf-service-grid">
 						${list.map((a) => `
-							<div class="cf-service-card" style="cursor:default;">
+							<div class="cf-service-card" style="cursor:default;flex-wrap:wrap;" data-staff-appt="${esc(a.id)}">
 								<div>
-									<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+									<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
 										<span class="cf-meta-pill">${ICONS.calendar} ${esc(formatReadableDate(a.booking_date))}</span>
-										<span class="cf-meta-pill">${ICONS.clock} ${esc(a.start_time.slice(0, 5))}</span>
+										<span class="cf-meta-pill">${ICONS.clock} ${esc(String(a.start_time).slice(0, 5))}</span>
 										<span class="cf-meta-pill ${a.status === 'completed' || a.status === 'confirmed' ? 'is-success' : ''}">${esc(a.status)}</span>
+										<span class="cf-meta-pill">${esc(a.payment_status)}</span>
 									</div>
 									<h4 class="cf-card-title">${esc(a.service_name)}</h4>
-									<p class="cf-card-desc" style="margin:0;">Client: <strong>${esc(a.customer_name)}</strong> (${esc(a.customer_email)})</p>
+									<p class="cf-card-desc" style="margin:0;">Client: <strong>${esc(a.customer_name)}</strong> (${esc(a.customer_email)})${a.customer_phone ? ' • ' + esc(a.customer_phone) : ''}</p>
 								</div>
-								<div style="display:flex;gap:8px;align-items:center;">
-									<button type="button" class="cf-btn cf-btn-secondary" data-staff-status="completed" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;">${ICONS.check} Mark Completed</button>
-									<button type="button" class="cf-btn cf-btn-danger" data-staff-status="no_show" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;">Mark No-Show</button>
-								</div>
+								${a.status === 'pending' ? '' : `
+									<div style="display:flex;gap:8px;align-items:center;">
+										${a.status !== 'completed' ? `<button type="button" class="cf-btn cf-btn-secondary" data-staff-status="completed" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;" ${busy ? 'disabled' : ''}>${ICONS.check} Completed</button>` : ''}
+										${a.status !== 'no_show' ? `<button type="button" class="cf-btn cf-btn-danger" data-staff-status="no_show" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;" ${busy ? 'disabled' : ''}>No-Show</button>` : ''}
+										${a.status !== 'confirmed' ? `<button type="button" class="cf-btn cf-btn-secondary" data-staff-status="confirmed" data-id="${esc(a.id)}" style="font-size:12px;padding:8px 13px;" ${busy ? 'disabled' : ''}>Undo</button>` : ''}
+									</div>
+								`}
 							</div>
 						`).join('')}
 					</div>
@@ -1519,19 +2146,27 @@
 
 			el.querySelectorAll('[data-staff-status]').forEach((btn) => {
 				btn.addEventListener('click', async () => {
-					await apiFetch('/portal/staff/status', {
-						method: 'POST',
-						body: JSON.stringify({
-							appointment_id: parseInt(btn.dataset.id, 10),
-							status: btn.dataset.staffStatus,
-						}),
-					});
-					data = await apiFetch('/portal/staff', { method: 'POST', body: JSON.stringify({}) });
+					busy = true;
+					render();
+					try {
+						await apiFetch('/portal/staff/status', {
+							method: 'POST',
+							body: JSON.stringify(Object.assign({}, auth, {
+								appointment_id: parseInt(btn.dataset.id, 10),
+								status: btn.dataset.staffStatus,
+							})),
+						});
+						await load();
+					} catch (e) {
+						error = e.message;
+					}
+					busy = false;
 					render();
 				});
 			});
 		}
 
+		await load();
 		render();
 	}
 

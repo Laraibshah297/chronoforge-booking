@@ -11,12 +11,15 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 wp_clear_scheduled_hook( 'chronoforge_hourly_cron' );
+wp_clear_scheduled_hook( 'chronoforge_hold_cron' );
+global $wpdb;
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_cf\\_pp\\_token\\_%' OR option_name LIKE '\\_transient\\_timeout\\_cf\\_pp\\_token\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 $settings = get_option( 'chronoforge_settings', array() );
 if ( ! empty( $settings['delete_data_on_uninstall'] ) ) {
-	global $wpdb;
 	$tables = array(
 		'cf_waitlist',
+		'cf_event_bookings',
 		'cf_coupons',
 		'cf_payments',
 		'cf_events',
