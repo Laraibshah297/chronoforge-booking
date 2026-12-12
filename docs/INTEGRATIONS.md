@@ -4,30 +4,56 @@ ChronoForge Booking connects to **Stripe**, **PayPal**, **Elementor**, **Google/
 
 ---
 
-## 1. Stripe Direct REST API Integration (`includes/class-cf-payments.php`)
+## 1. How online payment works (Stripe and PayPal)
 
-### How It Works
-- **No Paid Add-on / No Composer SDK Bloat:** ChronoForge calls `https://api.stripe.com/v1/checkout/sessions` directly using WordPress's built-in `wp_remote_post()` with Bearer authentication (`sk_test_...` or `sk_live_...`).
-- **Supports Full Payment & Partial Deposits:**
-  - If a customer books a \$200 service with a 30% deposit option and selects **Pay Deposit Now**, ChronoForge creates a Stripe Checkout Session for **\$60.00 (`unit_amount: 6000`)** and records `deposit_amount = 60.00` and `total_amount = 200.00`.
-- **HMAC-SHA256 Webhook Reconciliation:**
-  - Endpoint: `/wp-json/chronoforge/v1/webhooks/stripe`
-  - Verifies the `Stripe-Signature` header using the configured Webhook Signing Secret (`whsec_...`).
-  - Automatically updates `wp_cf_appointments.payment_status` to `paid` (or `deposit_paid`) and logs the transaction ID in `wp_cf_payments`.
-- **Zero-Key Sandbox Fallback:** If Stripe keys are not yet configured during local evaluation, ChronoForge offers an instant **Sandbox Test Checkout** flow so you can test the entire end-to-end payment confirmation loop on `localhost`.
+Both gateways follow the same flow, the same way Amelia does it: the customer is sent to the gateway's own hosted payment page, so card details never touch your WordPress site.
+
+1. The customer picks a time and **Card (Stripe)** or **PayPal** in the booking wizard (or ticket form).
+2. ChronoForge saves the booking as **`pending`** and holds the slot (or event seats) for **`payment_hold_minutes`** (default 30, set in Settings). Nobody else can take that slot while it is held.
+3. The customer is redirected to Stripe Checkout or PayPal.
+4. When they come back, ChronoForge **asks Stripe/PayPal directly** whether the payment succeeded. It checks the amount, the currency and the booking reference. It never trusts the URL alone, so a forged "success" link confirms nothing.
+5. On success the booking becomes **`confirmed`**, the payment is recorded in the ledger, and the confirmation email goes out.
+6. If the customer cancels at the gateway, the booking stays on hold. The receipt screen offers **Pay with Card**, **Pay with PayPal** and **Cancel Booking**. If nobody pays before the hold runs out, a 5-minute WP-Cron job (`chronoforge_hold_cron`) frees the slot.
+7. **Webhooks** confirm the payment even if the customer closes the browser before returning. They also record refunds made in the Stripe or PayPal dashboard.
+
+Every confirmation path (return, webhook, retry) is **idempotent**: a payment is applied exactly once, however many times Stripe/PayPal notify us. If a payment arrives after the hold expired, the booking is put back if the slot is still free. Otherwise the payment is flagged for review in the ledger and the admin is emailed, so you can refund it.
+
+Prices are always worked out on the server (service price, extras, guests, coupons, deposit). A customer cannot change the amount in the browser.
+
+### Deposits
+Services can take a percentage or fixed deposit. With **Pay Deposit Now**, only the deposit is charged online. The booking shows `deposit_paid` and the rest as **Balance due**. Use **Mark Balance Paid** in Appointments when the customer pays at the venue.
+
+### Refunds
+**ChronoForge → Coupons & Payments → Refund** refunds all or part of a Stripe or PayPal payment through the gateway's API. The ledger then shows `partially_refunded` or `refunded`. On-site payments are refunded by hand.
 
 ---
 
-## 2. PayPal Orders v2 Direct REST API Integration (`includes/class-cf-payments.php`)
+## 2. Stripe (`includes/class-cf-payments.php`)
 
-### How It Works
-1. **OAuth 2.0 Token Exchange:** Calls `https://api-m.sandbox.paypal.com/v1/oauth2/token` (or `api-m.paypal.com` in Live mode) using HTTP Basic Auth (`client_id:client_secret`) to obtain a short-lived Bearer access token.
-2. **Order Creation (`/v2/checkout/orders`):** Creates an order with intent `CAPTURE`, pass-through `custom_id` (`appointment_id`), and return/cancel URLs.
-3. **Order Capture (`/v2/checkout/orders/{id}/capture`):** Upon customer approval, captures funds immediately and records the PayPal capture ID in `wp_cf_payments`.
+- API: Stripe **Checkout Sessions** (`POST /v1/checkout/sessions`) called with `wp_remote_request()`. There is no SDK and no extra plugin. Every create request sends an `Idempotency-Key`.
+- Keys: a secret key (`sk_test_…` / `sk_live_…`, or a restricted `rk_…` key). Test or live mode follows the key.
+- Webhook endpoint: `https://YOUR-SITE/wp-json/chronoforge/v1/webhooks/stripe`
+  - Events to select: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`
+  - The `Stripe-Signature` header is checked with HMAC-SHA256 against your `whsec_…` signing secret. Events older than 5 minutes are rejected (replay protection).
+- Settings → **Test Stripe Connection** calls `GET /v1/balance` to check the key.
+- Developer filter `chronoforge_stripe_session_args` lets you change the Checkout Session, e.g. to add `payment_method_types`.
+
+## 3. PayPal (`includes/class-cf-payments.php`)
+
+- API: **Orders v2**. ChronoForge gets an OAuth token (cached), creates the order (`intent: CAPTURE`, `PayPal-Request-Id` for idempotency), then captures it when the customer returns.
+- Credentials: REST app **Client ID** and **Secret**, in Sandbox or Live mode.
+- Webhook endpoint: `https://YOUR-SITE/wp-json/chronoforge/v1/webhooks/paypal`
+  - Events to select: `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.REFUNDED`
+  - Copy the webhook's **Webhook ID** into Settings. Every event is verified with PayPal's `verify-webhook-signature` API before ChronoForge acts on it.
+- Settings → **Test PayPal Connection** requests an OAuth token to check the credentials.
+- Developer filter `chronoforge_paypal_order_args` lets you change the order payload.
+
+### What was tested, and how
+The automated suite in `tests/e2e` (see [TESTING_AND_DEBUGGING.md](./TESTING_AND_DEBUGGING.md)) runs every flow above end to end: redirect, return, webhooks, tampering, expiry, retry and refunds. It runs against a **local stand-in for the Stripe and PayPal APIs** that follows their documented request/response formats. It has **not** been run against the real Stripe test mode or PayPal sandbox. Before going live, place one test booking with your own Stripe test keys and PayPal sandbox account (the steps are in [SETUP.md](../SETUP.md#4-connecting-stripe-and-paypal)).
 
 ---
 
-## 3. Native Elementor Page Builder Integration (`includes/class-cf-elementor.php`)
+## 4. Native Elementor Page Builder Integration (`includes/class-cf-elementor.php`)
 
 - **Compatiblity:** Works with **Elementor Free** (and Elementor Pro).
 - **3 Native Widgets Registered:**
@@ -38,7 +64,7 @@ ChronoForge Booking connects to **Stripe**, **PayPal**, **Elementor**, **Google/
 
 ---
 
-## 4. Calendar Sync (Google Calendar, Outlook, Apple iCal `.ics`)
+## 5. Calendar Sync (Google Calendar, Outlook, Apple iCal `.ics`)
 
 Every booking confirmation generates:
 1. **Google Calendar Deep Link:** `https://calendar.google.com/calendar/render?action=TEMPLATE&text=...&dates=YYYYMMDDTHHMMSSZ/...`
@@ -47,7 +73,7 @@ Every booking confirmation generates:
 
 ---
 
-## 5. WhatsApp Click-to-Chat & Outgoing Webhooks (n8n / Zapier / Make)
+## 6. WhatsApp Click-to-Chat & Outgoing Webhooks (n8n / Zapier / Make)
 
 - **WhatsApp Instant Confirmation & Reminders:** Generates pre-formatted `https://wa.me/{phone}?text=...` links both for customers on the receipt screen and for admins in the Appointments table to message clients in 1 click at \$0 cost.
 - **Outgoing Webhook URL:** In **ChronoForge → Settings**, admins can configure a free webhook URL (e.g., an n8n or Make webhook). ChronoForge dispatches JSON payloads on `booking.created`, `booking.rescheduled`, `booking.cancelled`, and `payment.completed`.

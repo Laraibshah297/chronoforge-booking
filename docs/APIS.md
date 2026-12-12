@@ -9,48 +9,53 @@
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/catalog` | Public | Returns active categories, services, extras, locations, employees, and public settings (currency, gateways, brand tokens). |
-| `GET` | `/slots` | Public | Computes real-time open time slots for `service_id`, `date` (`YYYY-MM-DD`), optional `employee_id`, and `extras[]`. |
-| `POST` | `/coupons/validate` | Public | Validates a coupon `code` against `subtotal` and returns calculated discount. |
-| `POST` | `/bookings` | Public | Creates a new appointment (or recurring series), processes coupon/deposit calculation, initiates Stripe/PayPal session if selected, and returns confirmation + `.ics` calendar data. |
-| `GET` | `/events` | Public | Lists upcoming workshops & events with remaining seat capacity. |
-| `POST` | `/events/book` | Public | Books seats in an event/workshop and initiates payment or confirms ticket. |
-| `POST` | `/waitlist` | Public | Enrolls a customer into the Smart Waitlist for a sold-out date or event. |
-| `GET` | `/portal/customer` | Token / WP User | Fetches a customer's upcoming and past bookings via `booking_code` + `email` or `manage_token`. |
-| `POST` | `/portal/customer/action` | Token / WP User | Customer self-service reschedule or cancel action (triggers waitlist auto-fill on cancellation). |
-| `GET` | `/portal/staff` | Staff Token / WP Role | Fetches assigned daily/weekly appointments for an employee. |
-| `POST` | `/portal/staff/status` | Staff Token / WP Role | Allows staff to mark an appointment `completed` or `no_show`. |
+| `GET` | `/catalog` | Public | Active categories, services, extras, locations, employees and public settings (currency, enabled `gateways`, hold minutes, notice hours). Never includes keys or secrets. |
+| `GET` | `/slots` | Public | Open time slots for `service_id`, `date` (`YYYY-MM-DD`), optional `employee_id`, `persons`, `extras[]`. With `manage_token` the customer's own booking is ignored (for rescheduling). |
+| `POST` | `/coupons/validate` | Public | Checks a coupon `code` against `subtotal` and returns the discount. |
+| `POST` | `/bookings` | Public | Creates an appointment (or recurring series). The price is worked out on the server. Online gateways return `status: pending` and a `payment_session` (`mode: redirect`, `checkout_url`); pay at venue returns `status: confirmed`. |
+| `POST` | `/bookings/status` | `manage_token` | Current status, payment and balance of an appointment or event ticket. |
+| `POST` | `/payments/retry` | `manage_token` | New checkout (optionally with another `gateway`) for a booking still on hold. |
+| `GET` | `/events` | Public | Upcoming events with remaining seats. |
+| `POST` | `/events/book` | Public | Reserves seats (atomically). Same payment flow as `/bookings`. |
+| `POST` | `/waitlist` | Public | Adds a customer to the waitlist. |
+| `POST` | `/portal/customer` | `email` + `booking_code`, or `manage_token` | The matching booking(s). |
+| `POST` | `/portal/customer/action` | `manage_token` | `reschedule` (`new_date`, `new_time`) or `cancel`, within the notice window. Cancelling an unpaid hold releases the slot or seats. |
+| `POST` | `/portal/staff` | Staff portal token (`cf_staff` link) or logged-in staff/admin | The staff member's own appointments. |
+| `POST` | `/portal/staff/status` | Same as above | Mark an own appointment `completed`, `no_show` or back to `confirmed`. |
 
 ---
 
-## 2. Payment Webhook & Capture Endpoints
+## 2. Payment Webhooks
+
+The customer's return from Stripe/PayPal goes to the site front end (`?cf_payment_return=1&cf_booking=…&cf_gateway=…`). The plugin checks the payment with the gateway, then redirects to a clean URL with `cf_payment_result=paid|pending|cancelled|failed|expired`.
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/payments/paypal/capture` | Public Token | Captures an approved PayPal Orders v2 order ID and marks the booking `paid` or `deposit_paid`. |
-| `POST` | `/payments/simulate-complete` | Public Token | Instant test-mode payment confirmation for sandbox/local evaluation. |
-| `POST` | `/webhooks/stripe` | HMAC `Stripe-Signature` | Verifies Stripe webhook signature and reconciles `checkout.session.completed` or `payment_intent.succeeded`. |
-| `POST` | `/webhooks/paypal` | PayPal Webhook Header | Reconciles `CHECKOUT.ORDER.APPROVED` and `PAYMENT.CAPTURE.COMPLETED`. |
+| `POST` | `/webhooks/stripe` | HMAC-SHA256 `Stripe-Signature` (5-minute tolerance) | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`. Each session is checked again with the Stripe API before it is applied. |
+| `POST` | `/webhooks/paypal` | Verified with PayPal's `verify-webhook-signature` API using the configured Webhook ID | `CHECKOUT.ORDER.APPROVED` (captures the order), `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.REFUNDED`. |
+
+All payment confirmations are idempotent: the same event delivered several times is applied once.
 
 ---
 
 ## 3. Back-Office Admin Endpoints (`wp-admin` Command Center SPA)
 
-*All admin routes require a valid WordPress REST Nonce (`X-WP-Nonce`) and `manage_options` (or `edit_posts`) capability.*
+*All admin routes need a logged-in user with the `manage_options` capability (filter: `chronoforge_admin_capability`), via the REST nonce (`X-WP-Nonce`) or an application password.*
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/admin/dashboard` | Executive KPIs (revenue, deposit collected, occupancy, no-show rate, top services, 7-day trend, recent bookings). |
-| `GET` | `/admin/appointments` | Filterable list of appointments by date range, status, employee, service, or search query. |
-| `POST` | `/admin/appointments` | Creates or updates an appointment from the back-office calendar drawer. |
-| `POST` | `/admin/appointments/status` | Mutates appointment status (`confirmed`, `completed`, `cancelled`, `no_show`) and payment status. |
-| `GET/POST/DELETE` | `/admin/services` | Full CRUD for categories, services, custom intake fields, and service extras. |
-| `GET/POST/DELETE` | `/admin/employees` | Full CRUD for staff members, assigned services, and weekly working hours/break schedules. |
-| `GET/POST/DELETE` | `/admin/events` | Full CRUD for multi-seat workshops and events. |
-| `GET/POST` | `/admin/customers` | Customer CRM list, booking history, notes, and VIP/no-show tracking. |
-| `GET/POST/DELETE` | `/admin/coupons` | Full CRUD for promotional discount codes. |
-| `GET` | `/admin/payments` | Financial ledger of Stripe, PayPal, and On-Site transactions + waitlist queue. |
-| `GET/POST` | `/admin/settings` | Business profile, currency, slot rules, Stripe keys, PayPal credentials, and notification webhooks. |
+| `GET` | `/admin/dashboard` | KPIs (revenue, collected, bookings awaiting payment, no-shows), recent bookings, top services. |
+| `GET/POST` | `/admin/appointments` | List appointments / create a walk-in booking (client name and email required). |
+| `POST` | `/admin/appointments/status` | Set `status` (`confirmed`, `completed`, `cancelled`, `no_show`) or record the balance paid on site (`payment_status: paid`). |
+| `GET/POST/DELETE` | `/admin/services`, `/admin/categories`, `/admin/extras` | Services, categories and extras. |
+| `GET/POST/DELETE` | `/admin/employees` | Staff, shifts and their private staff-portal links (`portal_link`). |
+| `GET/POST/DELETE` | `/admin/events` | Events, with an attendee list per event. |
+| `GET` | `/admin/customers` | Customer list. |
+| `GET/POST/DELETE` | `/admin/coupons` | Discount codes. |
+| `GET` | `/admin/payments` | Payment ledger (with refunded amounts) and waitlist. |
+| `POST` | `/admin/payments/refund` | Refund `payment_id` fully or by `amount` through Stripe/PayPal. |
+| `POST` | `/admin/payments/test` | Check Stripe or PayPal credentials (`gateway`). Returns `{ ok, message }`. |
+| `GET/POST` | `/admin/settings` | Settings. Secrets are returned masked (`••••••••1234`); sending the masked value back keeps the stored secret. The response includes the webhook URLs to register and which gateways are ready. |
 
 ---
 
