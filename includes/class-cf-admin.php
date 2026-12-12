@@ -26,7 +26,7 @@ class CF_Admin {
 		add_menu_page(
 			'ChronoForge Booking',
 			'ChronoForge',
-			'manage_options',
+			CF_REST::admin_capability(),
 			'chronoforge',
 			array( __CLASS__, 'render_admin_spa' ),
 			'dashicons-calendar-alt',
@@ -50,8 +50,8 @@ class CF_Admin {
 				'chronoforge',
 				'ChronoForge — ' . $label,
 				$label,
-				'manage_options',
-				' dashboard' === $slug ? 'chronoforge' : 'chronoforge-' . $slug,
+				CF_REST::admin_capability(),
+				'dashboard' === $slug ? 'chronoforge' : 'chronoforge-' . $slug,
 				array( __CLASS__, 'render_admin_spa' )
 			);
 		}
@@ -81,7 +81,7 @@ class CF_Admin {
 	 * Export Appointments CSV when ?cf_export_csv=appointments is requested in wp-admin
 	 */
 	public static function handle_csv_export() {
-		if ( empty( $_GET['cf_export_csv'] ) || ! current_user_can( 'manage_options' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['cf_export_csv'] ) || ! current_user_can( CF_REST::admin_capability() ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 

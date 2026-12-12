@@ -1,0 +1,16 @@
+{
+  "name": "chronoforge-e2e",
+  "private": true,
+  "description": "End-to-end tests for ChronoForge Booking (REST API + browser) against a local WordPress site and fake Stripe/PayPal servers.",
+  "type": "module",
+  "scripts": {
+    "fake-gateways": "node fake-gateways.mjs",
+    "test": "playwright test",
+    "test:api": "playwright test api/",
+    "test:ui": "playwright test ui/",
+    "test:demo": "CF_SKIP_WP_SETUP=1 playwright test demo/"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

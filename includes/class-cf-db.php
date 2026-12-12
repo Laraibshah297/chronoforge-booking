@@ -47,6 +47,11 @@ class CF_DB {
 			'paypal_mode'              => 'sandbox',
 			'paypal_client_id'         => '',
 			'paypal_client_secret'     => '',
+			'paypal_webhook_id'        => '',
+			'payment_hold_minutes'     => 30,
+			'customer_portal_url'      => '',
+			'staff_portal_url'         => '',
+			'admin_notifications'      => 1,
 			'outgoing_webhook_url'     => '',
 			'gemini_api_key'           => '',
 			'delete_data_on_uninstall' => 0,
@@ -56,7 +61,50 @@ class CF_DB {
 	}
 
 	/**
-	 * Install all 13 custom tables and seed initial demo catalog if empty
+	 * Settings keys that hold credentials and must never be echoed back in full.
+	 *
+	 * @return string[]
+	 */
+	public static function secret_setting_keys() {
+		return array( 'stripe_secret_key', 'stripe_webhook_secret', 'paypal_client_secret', 'gemini_api_key' );
+	}
+
+	/**
+	 * Run the installer again when the stored schema version is older than the plugin version.
+	 * dbDelta() only adds missing tables/columns/indexes, so this is safe on live sites.
+	 */
+	public static function maybe_upgrade() {
+		if ( get_option( 'chronoforge_db_version' ) !== CHRONOFORGE_VERSION ) {
+			self::install();
+			self::backfill_payment_references();
+		}
+	}
+
+	/**
+	 * Repair data written by versions before 1.1.0: payment references and event status.
+	 */
+	public static function backfill_payment_references() {
+		global $wpdb;
+		$t_pay   = self::table( 'payments' );
+		$t_appts = self::table( 'appointments' );
+		$wpdb->query( "UPDATE {$t_pay} p INNER JOIN {$t_appts} a ON a.id = p.appointment_id SET p.reference = a.booking_code WHERE ( p.reference = '' OR p.reference IS NULL ) AND p.appointment_id > 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+		// Events saved from the admin screen before 1.1.0 could end up with no status and never show publicly.
+		$t_events = self::table( 'events' );
+		$wpdb->query( "UPDATE {$t_events} SET status = 'open' WHERE status IS NULL OR status = ''" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Current time as a GMT MySQL datetime string.
+	 *
+	 * @param int $offset_seconds Optional offset from now.
+	 * @return string
+	 */
+	public static function gmt_now( $offset_seconds = 0 ) {
+		return gmdate( 'Y-m-d H:i:s', time() + (int) $offset_seconds );
+	}
+
+	/**
+	 * Install all 14 custom tables and seed initial demo catalog if empty
 	 */
 	public static function install() {
 		global $wpdb;
@@ -77,6 +125,7 @@ class CF_DB {
 		$t_payments           = self::table( 'payments' );
 		$t_coupons            = self::table( 'coupons' );
 		$t_waitlist           = self::table( 'waitlist' );
+		$t_event_bookings     = self::table( 'event_bookings' );
 
 		$sql = "
 CREATE TABLE {$t_categories} (
@@ -231,9 +280,12 @@ CREATE TABLE {$t_appointments} (
 	recurring_group_id varchar(64) DEFAULT '',
 	manage_token varchar(64) NOT NULL,
 	reminder_sent tinyint(1) DEFAULT 0,
+	hold_expires_at datetime DEFAULT NULL,
 	created_at datetime DEFAULT CURRENT_TIMESTAMP,
 	PRIMARY KEY  (id),
 	UNIQUE KEY idx_booking_code (booking_code),
+	KEY idx_status_hold (status, hold_expires_at),
+	KEY idx_recurring_group (recurring_group_id),
 	KEY idx_emp_date_status (employee_id, booking_date, status),
 	KEY idx_cust_date (customer_id, booking_date),
 	KEY idx_manage_token (manage_token)
@@ -262,18 +314,49 @@ CREATE TABLE {$t_payments} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	appointment_id bigint(20) unsigned DEFAULT 0,
 	event_id bigint(20) unsigned DEFAULT 0,
+	event_booking_id bigint(20) unsigned DEFAULT 0,
 	customer_id bigint(20) unsigned NOT NULL,
+	reference varchar(40) DEFAULT '',
 	gateway varchar(30) NOT NULL,
+	gateway_order_id varchar(190) DEFAULT '',
 	transaction_id varchar(190) DEFAULT '',
 	amount decimal(10,2) NOT NULL DEFAULT 0.00,
+	refunded_amount decimal(10,2) NOT NULL DEFAULT 0.00,
 	currency varchar(10) DEFAULT 'USD',
 	payment_type varchar(30) DEFAULT 'full',
 	status varchar(30) DEFAULT 'pending',
 	raw_response longtext,
 	created_at datetime DEFAULT CURRENT_TIMESTAMP,
+	updated_at datetime DEFAULT NULL,
 	PRIMARY KEY  (id),
 	KEY idx_appointment (appointment_id),
+	KEY idx_event_booking (event_booking_id),
+	KEY idx_reference (reference),
+	KEY idx_gateway_order (gateway_order_id),
 	KEY idx_transaction (transaction_id)
+) {$charset_collate};
+
+CREATE TABLE {$t_event_bookings} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	ticket_code varchar(32) NOT NULL,
+	event_id bigint(20) unsigned NOT NULL,
+	customer_id bigint(20) unsigned DEFAULT 0,
+	attendee_name varchar(190) NOT NULL,
+	attendee_email varchar(190) NOT NULL,
+	attendee_phone varchar(50) DEFAULT '',
+	tickets int(11) NOT NULL DEFAULT 1,
+	total_amount decimal(10,2) NOT NULL DEFAULT 0.00,
+	paid_amount decimal(10,2) NOT NULL DEFAULT 0.00,
+	payment_method varchar(30) DEFAULT 'onsite',
+	payment_status varchar(30) DEFAULT 'pending',
+	status varchar(30) DEFAULT 'confirmed',
+	manage_token varchar(64) NOT NULL,
+	hold_expires_at datetime DEFAULT NULL,
+	created_at datetime DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY  (id),
+	UNIQUE KEY idx_ticket_code (ticket_code),
+	KEY idx_event_status (event_id, status),
+	KEY idx_status_hold (status, hold_expires_at)
 ) {$charset_collate};
 
 CREATE TABLE {$t_coupons} (
@@ -730,6 +813,7 @@ CREATE TABLE {$t_waitlist} (
 			array(
 				'appointment_id' => $appt_1,
 				'customer_id'    => $cust_1,
+				'reference'      => 'CF-100241',
 				'gateway'        => 'stripe',
 				'transaction_id' => 'pi_3QDemoStripe99281',
 				'amount'         => 150.00,

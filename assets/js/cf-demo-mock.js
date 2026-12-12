@@ -45,6 +45,12 @@
 			paypal_mode: 'sandbox',
 			paypal_client_id: 'sb-chronoforge-demo',
 			paypal_client_secret: '',
+			paypal_webhook_id: '',
+			payment_hold_minutes: 30,
+			min_Cancel_notice_hours: 24,
+			customer_portal_url: '',
+			staff_portal_url: '',
+			admin_notifications: 1,
 			outgoing_webhook_url: 'https://hooks.laraibshahzad.com/chronoforge',
 		},
 		categories: [
@@ -306,9 +312,9 @@
 			},
 		],
 		payments: [
-			{ id: 1, booking_code: 'CF-100241', customer_name: 'Daniel Mercer', gateway: 'stripe', transaction_id: 'pi_3QDemoStripe99281', amount: 150.00, status: 'completed' },
-			{ id: 2, booking_code: 'CF-100242', customer_name: 'Daniel Mercer', gateway: 'paypal', transaction_id: 'PAYPAL-ORD-88219', amount: 75.00, status: 'completed' },
-			{ id: 3, booking_code: 'CF-100243', customer_name: 'Sophia Lin', gateway: 'stripe', transaction_id: 'pi_3QDemoStripe99304', amount: 180.00, status: 'completed' },
+			{ id: 1, booking_code: 'CF-100241', reference: 'CF-100241', customer_name: 'Daniel Mercer', gateway: 'stripe', transaction_id: 'pi_3QDemoStripe99281', amount: 150.00, refunded_amount: 0, payment_type: 'full', created_at: '2026-01-01 10:00:00', status: 'completed' },
+			{ id: 2, booking_code: 'CF-100242', reference: 'CF-100242', customer_name: 'Daniel Mercer', gateway: 'paypal', transaction_id: 'PAYPAL-ORD-88219', amount: 75.00, refunded_amount: 0, payment_type: 'full', created_at: '2026-01-02 10:00:00', status: 'completed' },
+			{ id: 3, booking_code: 'CF-100243', reference: 'CF-100243', customer_name: 'Sophia Lin', gateway: 'stripe', transaction_id: 'pi_3QDemoStripe99304', amount: 180.00, refunded_amount: 0, payment_type: 'full', created_at: '2026-01-03 10:00:00', status: 'completed' },
 		],
 		waitlist: [
 			{ id: 1, service_id: 1, service_name: 'Executive Strategy & Roadmap Session', desired_date: new Date(Date.now() + 86400000 * 4).toISOString().split('T')[0], customer_name: 'Amina Tariq', customer_email: 'amina@example.com', status: 'waiting' },
@@ -316,6 +322,61 @@
 	};
 
 	const origFetch = window.fetch.bind(window);
+
+	function enabledGateways() {
+		const list = [];
+		if (Number(db.settings.stripe_enabled)) list.push('stripe');
+		if (Number(db.settings.paypal_enabled)) list.push('paypal');
+		if (Number(db.settings.onsite_enabled)) list.push('onsite');
+		return list;
+	}
+
+	function publicSettings() {
+		const gateways = enabledGateways();
+		return {
+			business_name: db.settings.business_name,
+			currency: db.settings.currency,
+			currency_symbol: db.settings.currency_symbol,
+			timezone: 'UTC',
+			gateways,
+			onsite_enabled: gateways.includes('onsite'),
+			stripe_enabled: gateways.includes('stripe'),
+			paypal_enabled: gateways.includes('paypal'),
+			hold_minutes: Number(db.settings.payment_hold_minutes || 30),
+			notice_hours: Number(db.settings.min_Cancel_notice_hours || 24),
+			accent_color: db.settings.accent_color,
+			demo: true,
+		};
+	}
+
+	function adminSettingsResponse() {
+		const masked = Object.assign({}, db.settings);
+		['stripe_secret_key', 'stripe_webhook_secret', 'paypal_client_secret'].forEach((k) => {
+			if (masked[k]) masked[k] = '••••••••' + String(masked[k]).slice(-4);
+		});
+		return {
+			settings: masked,
+			webhooks: {
+				stripe: 'https://your-site.com/wp-json/chronoforge/v1/webhooks/stripe',
+				paypal: 'https://your-site.com/wp-json/chronoforge/v1/webhooks/paypal',
+			},
+			gateways: {
+				stripe: !!db.settings.stripe_secret_key,
+				paypal: !!(db.settings.paypal_client_id && db.settings.paypal_client_secret),
+				onsite: true,
+			},
+		};
+	}
+
+	function apptSummary(a) {
+		return Object.assign({}, a, {
+			start_time_24: String(a.start_time || '').slice(0, 5),
+			balance_due: Math.max(0, +(Number(a.total_amount) - Number(a.paid_amount)).toFixed(2)),
+			payment_due: 0,
+			can_modify: a.status === 'confirmed',
+			notice_hours: Number(db.settings.min_Cancel_notice_hours || 24),
+		});
+	}
 
 	function jsonResponse(obj, status = 200) {
 		return Promise.resolve({
@@ -348,7 +409,7 @@
 				employees: db.employees,
 				locations: db.locations,
 				events: db.events,
-				settings: db.settings,
+				settings: publicSettings(),
 			});
 		}
 
@@ -434,7 +495,7 @@
 				deposit_amount: dueNow,
 				paid_amount: body.payment_method === 'onsite' ? 0 : dueNow,
 				payment_method: body.payment_method || 'stripe',
-				payment_status: body.payment_method === 'onsite' ? 'pending' : 'paid',
+				payment_status: body.payment_method === 'onsite' ? 'pending' : (dueNow < total ? 'deposit_paid' : 'paid'),
 				status: 'confirmed',
 				manage_token: token,
 			};
@@ -444,9 +505,14 @@
 				booking_code: code,
 				customer_name: newAppt.customer_name,
 				gateway: newAppt.payment_method,
-				transaction_id: newAppt.payment_method.toUpperCase() + '-' + Date.now(),
-				amount: dueNow,
-				status: 'completed',
+				reference: code,
+				customer_email: newAppt.customer_email,
+				transaction_id: newAppt.payment_method === 'onsite' ? '' : 'DEMO-' + Date.now(),
+				amount: newAppt.payment_method === 'onsite' ? 0 : dueNow,
+				refunded_amount: 0,
+				payment_type: dueNow < total ? 'deposit' : 'full',
+				created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+				status: newAppt.payment_method === 'onsite' ? 'pending' : 'completed',
 			});
 
 			const ics = [
@@ -460,29 +526,32 @@
 				'END:VCALENDAR',
 			].join('\r\n');
 
-			return jsonResponse({
+			return jsonResponse(Object.assign(apptSummary(newAppt), {
 				success: true,
 				appointment_id: newAppt.id,
-				booking_code: code,
-				manage_token: token,
-				service_name: srv.name,
-				employee_name: newAppt.employee_name,
-				booking_date: newAppt.booking_date,
 				start_time: body.start_time,
 				end_time: '11:00',
-				duration: srv.duration,
 				pricing: { total_amount: total, deposit_amount: dueNow, due_now: dueNow },
-				payment_method: newAppt.payment_method,
 				payment_session: {
-					mode: newAppt.payment_method === 'onsite' ? 'onsite' : 'sandbox_simulation',
+					mode: newAppt.payment_method === 'onsite' ? 'onsite' : 'demo',
 					gateway: newAppt.payment_method,
+					message: newAppt.payment_method === 'onsite' ? '' : 'Static demo: on a real WordPress site the customer is sent to Stripe/PayPal checkout here.',
 				},
 				calendar_links: {
 					google: 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(srv.name),
 					outlook: 'https://outlook.live.com/calendar/0/deeplink/compose?subject=' + encodeURIComponent(srv.name),
 				},
 				ics_content: ics,
-			});
+			}));
+		}
+
+		if (path === '/bookings/status' && method === 'POST') {
+			const appt = db.appointments.find((a) => a.manage_token === body.manage_token);
+			return appt ? jsonResponse(apptSummary(appt)) : jsonResponse({ code: 'cf_not_found', message: 'Booking not found.' }, 404);
+		}
+
+		if (path === '/payments/retry' && method === 'POST') {
+			return jsonResponse({ success: true, payment_session: { mode: 'demo', gateway: body.gateway } });
 		}
 
 		// 5. GET & POST /events
@@ -491,12 +560,21 @@
 		}
 		if (path === '/events/book' && method === 'POST') {
 			const ev = db.events.find((e) => Number(e.id) === Number(body.event_id)) || db.events[0];
-			ev.booked_count += Number(body.tickets || 1);
+			const tickets = Math.max(1, Number(body.tickets || 1));
+			if (ev.booked_count + tickets > ev.max_capacity) {
+				return jsonResponse({ code: 'cf_event_full', message: 'Not enough seats left for this event.' }, 409);
+			}
+			ev.booked_count += tickets;
 			return jsonResponse({
 				success: true,
 				ticket_code: 'EV-' + Math.floor(100000 + Math.random() * 900000),
+				manage_token: 'tok_ev_' + Date.now(),
 				event_title: ev.title,
 				event_date: ev.event_date,
+				tickets,
+				total_price: +(Number(ev.price) * tickets).toFixed(2),
+				status: 'confirmed',
+				payment_session: { mode: body.payment_method === 'onsite' ? 'onsite' : 'demo', gateway: body.payment_method || 'onsite' },
 			});
 		}
 
@@ -518,16 +596,19 @@
 		if (path === '/portal/customer' && method === 'POST') {
 			const email = String(body.email || '').toLowerCase().trim();
 			const code = String(body.booking_code || '').toUpperCase().trim();
-			const matches = db.appointments.filter((a) => {
-				const emailMatch = !email || a.customer_email.toLowerCase() === email;
-				const codeMatch = !code || a.booking_code.toUpperCase() === code;
-				return emailMatch && codeMatch;
-			});
-			return jsonResponse({ appointments: matches.length ? matches : db.appointments });
+			const byToken = body.manage_token ? db.appointments.filter((a) => a.manage_token === body.manage_token) : [];
+			const matches = byToken.length ? byToken : db.appointments.filter((a) => a.customer_email.toLowerCase() === email && a.booking_code.toUpperCase() === code);
+			if (!matches.length) {
+				return jsonResponse({ code: 'cf_not_found', message: 'No booking matches that email and booking code. Demo tip: try sophia.lin@example.com with CF-100243.' }, 404);
+			}
+			return jsonResponse({ appointments: matches.map(apptSummary) });
 		}
 
 		if (path === '/portal/customer/action' && method === 'POST') {
-			const appt = db.appointments.find((a) => a.manage_token === body.manage_token) || db.appointments[0];
+			const appt = db.appointments.find((a) => a.manage_token === body.manage_token);
+			if (!appt) {
+				return jsonResponse({ code: 'cf_not_found', message: 'Booking not found.' }, 404);
+			}
 			if (body.action === 'cancel') {
 				appt.status = 'cancelled';
 				return jsonResponse({ success: true, status: 'cancelled', message: 'Appointment cancelled & priority waitlist auto-notified!' });
@@ -544,10 +625,6 @@
 		if (path === '/portal/staff/status' && method === 'POST') {
 			const appt = db.appointments.find((a) => Number(a.id) === Number(body.appointment_id));
 			if (appt) appt.status = body.status;
-			return jsonResponse({ success: true });
-		}
-
-		if (path === '/payments/simulate-complete' && method === 'POST') {
 			return jsonResponse({ success: true });
 		}
 
@@ -689,13 +766,39 @@
 			return jsonResponse({ payments: db.payments, waitlist: db.waitlist });
 		}
 
+		if (path === '/admin/payments/refund' && method === 'POST') {
+			const pay = db.payments.find((x) => Number(x.id) === Number(body.payment_id));
+			if (!pay) return jsonResponse({ code: 'cf_payment_missing', message: 'Payment not found.' }, 404);
+			const remaining = +(Number(pay.amount) - Number(pay.refunded_amount || 0)).toFixed(2);
+			const amount = body.amount ? Number(body.amount) : remaining;
+			if (!(amount > 0) || amount > remaining) {
+				return jsonResponse({ code: 'cf_refund_amount', message: 'Refund amount must be between 0.01 and ' + remaining.toFixed(2) + '.' }, 400);
+			}
+			pay.refunded_amount = +(Number(pay.refunded_amount || 0) + amount).toFixed(2);
+			pay.status = pay.refunded_amount >= Number(pay.amount) ? 'refunded' : 'partially_refunded';
+			return jsonResponse({ success: true, amount, status: pay.status });
+		}
+
+		if (path === '/admin/payments/test' && method === 'POST') {
+			return jsonResponse({ ok: false, message: 'Static demo: connection tests run against the real Stripe/PayPal APIs on a WordPress install.' });
+		}
+
+		if (path === '/admin/events' && method === 'DELETE') {
+			const id = Number(params.get('id'));
+			db.events = db.events.filter((e) => Number(e.id) !== id);
+			return jsonResponse({ success: true });
+		}
+
 		if (path === '/admin/settings' && method === 'GET') {
-			return jsonResponse({ settings: db.settings });
+			return jsonResponse(adminSettingsResponse());
 		}
 
 		if (path === '/admin/settings' && method === 'POST') {
-			Object.assign(db.settings, body);
-			return jsonResponse({ success: true, settings: db.settings });
+			Object.keys(body).forEach((k) => {
+				if (typeof body[k] === 'string' && body[k].indexOf('••••') === 0) return;
+				db.settings[k] = body[k];
+			});
+			return jsonResponse(Object.assign({ success: true }, adminSettingsResponse()));
 		}
 
 		return jsonResponse({ ok: true });

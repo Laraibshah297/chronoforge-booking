@@ -3,7 +3,7 @@
  * Plugin Name:       ChronoForge Booking — Enterprise Appointments, Events & Elementor Scheduler
  * Plugin URI:        https://github.com/Laraibshah297/chronoforge-booking
  * Description:       Outclasses Amelia Elite & Calendly Teams. 100% Free, self-hosted WordPress appointment & event booking engine with native Elementor widgets, split-pane booking wizard, service catalog, customer/staff portals, smart waitlists, and direct Stripe & PayPal REST API checkout.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Laraib Shahzad
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CHRONOFORGE_VERSION', '1.0.0' );
+define( 'CHRONOFORGE_VERSION', '1.1.0' );
 define( 'CHRONOFORGE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CHRONOFORGE_URL', plugin_dir_url( __FILE__ ) );
 
@@ -24,6 +24,8 @@ require_once CHRONOFORGE_PATH . 'includes/class-cf-db.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-availability.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-payments.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-notifications.php';
+require_once CHRONOFORGE_PATH . 'includes/class-cf-bookings.php';
+require_once CHRONOFORGE_PATH . 'includes/class-cf-events.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-rest.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-shortcodes.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-admin.php';
@@ -60,6 +62,7 @@ final class ChronoForge_Booking {
 		register_activation_hook( __FILE__, array( $this, 'activate' ) );
 		register_deactivation_hook( __FILE__, array( $this, 'deactivate' ) );
 
+		add_action( 'plugins_loaded', array( 'CF_DB', 'maybe_upgrade' ) );
 		add_action( 'init', array( $this, 'init' ) );
 		add_action( 'rest_api_init', array( 'CF_REST', 'register_routes' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_public_assets' ) );
@@ -68,7 +71,7 @@ final class ChronoForge_Booking {
 	}
 
 	/**
-	 * Plugin activation: create 13 custom tables, seed demo catalog, and schedule cron
+	 * Plugin activation: create custom tables, seed demo catalog, and schedule cron
 	 */
 	public function activate() {
 		CF_DB::install();
@@ -111,7 +114,7 @@ final class ChronoForge_Booking {
 			true
 		);
 
-		$settings = CF_DB::get_settings();
+		$public = CF_REST::public_settings();
 
 		wp_localize_script(
 			'chronoforge-public',
@@ -120,12 +123,14 @@ final class ChronoForge_Booking {
 				'restUrl'        => esc_url_raw( rest_url( 'chronoforge/v1' ) ),
 				'nonce'          => wp_create_nonce( 'wp_rest' ),
 				'siteName'       => get_bloginfo( 'name' ),
-				'currency'       => $settings['currency'],
-				'currencySymbol' => $settings['currency_symbol'],
-				'stripeEnabled'  => ! empty( $settings['stripe_enabled'] ),
-				'paypalEnabled'  => ! empty( $settings['paypal_enabled'] ),
-				'onsiteEnabled'  => ! empty( $settings['onsite_enabled'] ),
-				'accentColor'    => $settings['accent_color'],
+				'currency'       => $public['currency'],
+				'currencySymbol' => $public['currency_symbol'],
+				'gateways'       => $public['gateways'],
+				'stripeEnabled'  => $public['stripe_enabled'],
+				'paypalEnabled'  => $public['paypal_enabled'],
+				'onsiteEnabled'  => $public['onsite_enabled'],
+				'holdMinutes'    => $public['hold_minutes'],
+				'accentColor'    => $public['accent_color'],
 			)
 		);
 	}
@@ -172,25 +177,41 @@ final class ChronoForge_Booking {
 	}
 
 	/**
-	 * Handle Stripe Checkout or PayPal return URL parameters (?cf_payment_return=1&cf_booking=CF-XXXX)
+	 * Handle the customer coming back from Stripe Checkout or PayPal.
+	 *
+	 * The payment is verified with the gateway's API (never trusted from the URL), then the
+	 * customer is redirected to a clean URL carrying only the outcome: ?cf_payment_result=…&cf_booking=…
 	 */
 	public function handle_payment_return_redirect() {
-		if ( empty( $_GET['cf_payment_return'] ) || empty( $_GET['cf_booking'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Return from external gateway; verified via gateway API.
+		if ( empty( $_GET['cf_payment_return'] ) || empty( $_GET['cf_booking'] ) ) {
 			return;
 		}
 
-		$booking_code = sanitize_text_field( wp_unslash( $_GET['cf_booking'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$status       = isset( $_GET['cf_status'] ) ? sanitize_text_field( wp_unslash( $_GET['cf_status'] ) ) : 'success'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$gateway      = isset( $_GET['cf_gateway'] ) ? sanitize_text_field( wp_unslash( $_GET['cf_gateway'] ) ) : 'stripe'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$reference = sanitize_text_field( wp_unslash( $_GET['cf_booking'] ) );
+		$gateway   = sanitize_key( wp_unslash( $_GET['cf_gateway'] ?? '' ) );
+		$status    = ( 'success' === sanitize_key( wp_unslash( $_GET['cf_status'] ?? '' ) ) ) ? 'success' : 'cancelled';
+		$query     = array(
+			'session_id' => sanitize_text_field( wp_unslash( $_GET['session_id'] ?? '' ) ),
+			'token'      => sanitize_text_field( wp_unslash( $_GET['token'] ?? '' ) ),
+		);
+		// phpcs:enable
 
-		if ( 'success' === $status ) {
-			if ( 'paypal' === $gateway && ! empty( $_GET['token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$paypal_order_id = sanitize_text_field( wp_unslash( $_GET['token'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				CF_Payments::capture_paypal_order_for_booking( $booking_code, $paypal_order_id );
-			} else {
-				CF_Payments::mark_booking_paid_on_return( $booking_code, $gateway );
-			}
-		}
+		$result = CF_Payments::handle_return( $gateway, $reference, $status, $query );
+
+		$scheme  = is_ssl() ? 'https://' : 'http://';
+		$current = $scheme . ( isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '' ) . ( isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/' );
+		$clean   = remove_query_arg( array( 'cf_payment_return', 'cf_gateway', 'cf_status', 'session_id', 'token', 'PayerID', 'cf_booking' ), $current );
+		$target  = add_query_arg(
+			array(
+				'cf_payment_result' => $result['result'],
+				'cf_booking'        => rawurlencode( $reference ),
+			),
+			$clean
+		);
+
+		wp_safe_redirect( $target );
+		exit;
 	}
 }
 

@@ -22,16 +22,20 @@ class CF_Availability {
 	 * @param int   $employee_id Optional employee ID (0 = any available staff).
 	 * @param array $extras      Array of selected extra objects or IDs.
 	 * @param int   $persons     Requested number of seats/persons.
+	 * @param int   $exclude_appointment_id Appointment to ignore (used when rescheduling it).
 	 * @return array
 	 */
-	public static function get_available_slots( $service_id, $date, $employee_id = 0, $extras = array(), $persons = 1 ) {
+	public static function get_available_slots( $service_id, $date, $employee_id = 0, $extras = array(), $persons = 1, $exclude_appointment_id = 0 ) {
 		global $wpdb;
 
+		CF_Payments::expire_stale_holds();
+
+		$exclude_appointment_id = absint( $exclude_appointment_id );
 		$service_id  = absint( $service_id );
 		$employee_id = absint( $employee_id );
 		$persons     = max( 1, absint( $persons ) );
 
-		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! checkdate( (int) substr( $date, 5, 2 ), (int) substr( $date, 8, 2 ), (int) substr( $date, 0, 4 ) ) ) {
 			return array(
 				'date'           => $date,
 				'total_duration' => 60,
@@ -89,11 +93,24 @@ class CF_Availability {
 		$t_employees = CF_DB::table( 'employees' );
 		$t_emp_srv   = CF_DB::table( 'employee_services' );
 
+		$mapped_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t_emp_srv} WHERE service_id = %d", $service_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 		if ( $employee_id > 0 ) {
-			$employees = $wpdb->get_results(
-				$wpdb->prepare( "SELECT * FROM {$t_employees} WHERE id = %d AND status = 'active'", $employee_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				ARRAY_A
-			);
+			if ( $mapped_count > 0 ) {
+				$employees = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT e.* FROM {$t_employees} e INNER JOIN {$t_emp_srv} es ON e.id = es.employee_id WHERE e.id = %d AND es.service_id = %d AND e.status = 'active'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+						$employee_id,
+						$service_id
+					),
+					ARRAY_A
+				);
+			} else {
+				$employees = $wpdb->get_results(
+					$wpdb->prepare( "SELECT * FROM {$t_employees} WHERE id = %d AND status = 'active'", $employee_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					ARRAY_A
+				);
+			}
 		} else {
 			$employees = $wpdb->get_results(
 				$wpdb->prepare(
@@ -152,13 +169,17 @@ class CF_Availability {
 			// Load existing active appointments for this employee on this date
 			$booked_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT service_id, start_time, end_time, persons
-					FROM {$t_appointments}
-					WHERE employee_id = %d
-					  AND booking_date = %s
-					  AND status IN ('confirmed', 'pending', 'approved')",
+					"SELECT a.service_id, a.start_time, a.end_time, a.persons,
+					        COALESCE(s.buffer_before, 0) AS buffer_before, COALESCE(s.buffer_after, 0) AS buffer_after
+					FROM {$t_appointments} a
+					LEFT JOIN {$t_services} s ON s.id = a.service_id
+					WHERE a.employee_id = %d
+					  AND a.booking_date = %s
+					  AND a.id <> %d
+					  AND a.status IN ('confirmed', 'pending', 'approved')",
 					$emp_id,
-					$date
+					$date,
+					$exclude_appointment_id
 				), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				ARRAY_A
 			);
@@ -187,8 +208,12 @@ class CF_Availability {
 				foreach ( $booked_rows as $booked ) {
 					$b_start = self::time_to_minutes( $booked['start_time'] );
 					$b_end   = self::time_to_minutes( $booked['end_time'] );
+					// The booked appointment's own buffers also block the calendar.
+					$b_block_start = $b_start - (int) $booked['buffer_before'];
+					$b_block_end   = $b_end + (int) $booked['buffer_after'];
 
-					if ( $candidate_window_start < $b_end && $candidate_window_end > $b_start ) {
+					if ( ( $candidate_window_start < $b_end && $candidate_window_end > $b_start )
+						|| ( $candidate_start < $b_block_end && $candidate_end > $b_block_start ) ) {
 						// If it's the exact same service & start time and group capacity allows more guests
 						if ( (int) $booked['service_id'] === $service_id && $b_start === $candidate_start ) {
 							$remaining_spots -= (int) $booked['persons'];

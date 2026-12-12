@@ -18,9 +18,11 @@
   4. **Customer & Staff Self-Service Portals** (`[chronoforge_customer_portal]`, `[chronoforge_staff_portal]`)
 - **Native Elementor Integration:** Drag-and-drop Elementor widgets with live visual controls for brand accent colors, surface backgrounds, border radius, layout mode, and pre-selected service/category/employee filters.
 - **Built-In Payment Gateways (\$0 Commission):**
-  - **Stripe Checkout & PaymentIntents REST API** (Cards, Apple Pay, Google Pay + HMAC-SHA256 webhook verification)
-  - **PayPal Orders v2 REST API** (PayPal Express Checkout + instant capture)
-  - **On-Site / Cash / Pay Later** + **Flexible Deposits** (Percentage or Fixed Deposit due at booking, remainder on-site)
+  - **Stripe Checkout** (cards, plus Apple Pay / Google Pay where Stripe enables them), confirmed with the Stripe API and signed webhooks
+  - **PayPal Orders v2** (create → approve → capture), with verified webhooks
+  - **Pay at Venue** and **deposits** (percentage or fixed, the rest due on site)
+  - The slot is held while the customer pays and released automatically if they don't. Customers can retry with another gateway or cancel from the receipt screen.
+  - **Refunds** (full or partial) from the admin ledger, and **Test Connection** buttons for both gateways
 - **Advanced Scheduling Engine:** Employee working hours, break windows, buffer times before/after services, service extras with duration modifiers, group capacity bookings, recurring appointments, and automatic timezone display.
 - **Smart Waitlist & No-Show Protection:** When a slot or event fills up, customers can join the waitlist in 1 click; if a cancellation occurs, ChronoForge automatically notifies waitlisted guests.
 - **AI & MCP Ready:** Full REST API namespace (`/wp-json/chronoforge/v1/`) designed for both web front ends and Model Context Protocol (MCP) AI booking agents.
@@ -50,9 +52,11 @@ chronoforge-booking/
 │   ├── TESTING_AND_DEBUGGING.md                # Verification Suite, Webhook & Slot Testing
 │   └── UML_DIAGRAMS.md                         # Mermaid Sequence, ER, State & Class Diagrams
 ├── includes/
-│   ├── class-cf-db.php                         # Database installer (`dbDelta`) & Demo Seeder
+│   ├── class-cf-db.php                         # Database installer (`dbDelta`), upgrades & Demo Seeder
+│   ├── class-cf-bookings.php                   # Booking creation, pricing, holds, reschedule/cancel
+│   ├── class-cf-events.php                     # Event tickets with atomic seat reservation
 │   ├── class-cf-availability.php               # Real-time slot & capacity calculation engine
-│   ├── class-cf-payments.php                   # Stripe & PayPal REST API + Deposit calculator
+│   ├── class-cf-payments.php                   # Stripe Checkout & PayPal Orders v2, webhooks, refunds
 │   ├── class-cf-rest.php                       # WordPress REST API Controller (`chronoforge/v1`)
 │   ├── class-cf-admin.php                      # WP-Admin SPA Mount & CSV Exporters
 │   ├── class-cf-shortcodes.php                 # Shortcodes & Gutenberg Block renderers
@@ -68,7 +72,10 @@ chronoforge-booking/
     │   └── cf-admin.css                        # Back-office Command Center SPA styling
     └── js/
         ├── cf-public.js                        # Interactive Booking Engine, Stripe/PayPal & Portals
-        └── cf-admin.js                         # Admin SPA (Dashboard, Calendar, CRUD, Settings)
+        ├── cf-admin.js                         # Admin SPA (Dashboard, Calendar, CRUD, Settings)
+        └── cf-demo-mock.js                     # In-browser API mock for the static Vercel demo
+└── tests/e2e/                                  # Playwright suite: API, browser and demo tests,
+                                                # plus a local Stripe/PayPal stand-in server
 ```
 
 ---
@@ -77,7 +84,7 @@ chronoforge-booking/
 
 1. Copy or symlink the `chronoforge-booking` folder into `wp-content/plugins/chronoforge-booking`.
 2. Activate **ChronoForge Booking** in **WordPress Admin → Plugins**.
-   - *On activation, ChronoForge automatically creates 13 relational tables and seeds realistic demo categories, services, extras, employees, weekly schedules, events, and a sample coupon (`WELCOME20`) so you can test immediately.*
+   - *On activation, ChronoForge automatically creates 14 relational tables and seeds realistic demo categories, services, extras, employees, weekly schedules, events, and a sample coupon (`WELCOME20`) so you can test immediately.*
 3. Open **ChronoForge** in the WordPress Admin sidebar to view the **Command Center Dashboard**, manage services/staff, or enter your free **Stripe Test Keys** and **PayPal Sandbox Credentials**.
 4. Create any page in **Elementor** (drag in the **ChronoForge Booking Wizard**, **Service Catalog**, or **Events Calendar** widgets) or paste any shortcode:
    - `[chronoforge_booking]` — Step-by-Step Booking Wizard
@@ -85,6 +92,16 @@ chronoforge-booking/
    - `[chronoforge_events]` — Workshops & Events Booking Calendar
    - `[chronoforge_customer_portal]` — Customer Self-Service Reschedule/Cancel Portal
    - `[chronoforge_staff_portal]` — Staff Daily Schedule & Check-In Portal
+
+---
+
+## Taking Payments
+
+See **[SETUP.md → Connecting Stripe and PayPal](./SETUP.md#4-connecting-stripe-and-paypal)** for the step-by-step setup: API keys, webhook URLs, which webhook events to select, and the PayPal Webhook ID. **[docs/INTEGRATIONS.md](./docs/INTEGRATIONS.md)** explains the payment flow in detail.
+
+## Automated Tests
+
+`tests/e2e` holds 65 Playwright tests (API, real-browser and static-demo) that run every booking and payment flow end to end against a local stand-in for the Stripe and PayPal APIs. See [docs/TESTING_AND_DEBUGGING.md](./docs/TESTING_AND_DEBUGGING.md) for how to run them. They do not call the real Stripe/PayPal, so do one test booking with your own sandbox accounts before going live.
 
 ---
 

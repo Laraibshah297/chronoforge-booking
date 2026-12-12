@@ -1,62 +1,93 @@
 # Testing, Verification & Debugging Guide (TESTING_AND_DEBUGGING.md) — ChronoForge Booking
 
-This guide provides step-by-step verification procedures and debugging commands to test every layer of **ChronoForge Booking** at $0 cost.
+ChronoForge ships with an automated end-to-end test suite (`tests/e2e`, Playwright) covering the booking engine, Stripe and PayPal payments, the portals and the admin dashboard. This page explains how to run it, what it covers, and how to debug problems.
 
 ---
 
-## 1. Automated PHP Syntax & Lint Verification
+## 1. Quick checks
 
-Run PHP's built-in syntax linter across every plugin file to ensure zero parse or syntax errors:
-
-```powershell
-Get-ChildItem -Path "C:\Users\Haroon Traders\.gemini\antigravity\scratch\chronoforge-booking" -Recurse -Filter *.php | ForEach-Object {
-    php -l $_.FullName
-}
-```
-
----
-
-## 2. End-to-End Functional Verification Checklist
-
-### 2.1 Database & Seed Verification
-- **Action:** Activate the plugin in WordPress Admin (`Plugins → ChronoForge Booking → Activate`).
-- **Expected Result:**
-  - All 13 `wp_cf_*` tables are created with zero SQL errors.
-  - Opening **ChronoForge → Dashboard** displays seeded services (*Executive Strategy Session*, *Deep Systems Architecture Audit*, *Full-Body Sports Recovery*, *IV Hydration Therapy*), 3 staff members, 2 upcoming events, and sample coupon `WELCOME20`.
-
-### 2.2 Slot Engine & Conflict Detection Test
-1. Open a page containing `[chronoforge_booking]` or the **ChronoForge Booking Wizard** Elementor widget.
-2. Select **Executive Strategy Session** (60 mins + 15 min buffer after) and **Dr. Sarah Jenkins**.
-3. Pick an available future weekday (Monday–Saturday) and select **10:00 AM**.
-4. Add a service extra (e.g., *Priority Action Roadmap PDF (+15 mins, +\$35)*).
-5. Apply coupon code **`WELCOME20`** and verify the summary sidebar deducts 20% in real time.
-6. Toggle **Pay 30% Deposit Now** and complete booking using **Sandbox Stripe / On-Site**.
-7. Refresh the booking wizard and check the same date for **Dr. Sarah Jenkins**: verify **10:00 AM** and **10:30 AM** (covered by duration + extra + buffer) are now blocked from double-booking!
-
-### 2.3 Smart Waitlist & Self-Service Portal Test
-1. Copy the **Booking Reference Code** (e.g., `CF-xxxxxx`) from the confirmation screen.
-2. Open a page with `[chronoforge_customer_portal]`.
-3. Enter your Booking Code and Email Address (or click the magic link button on the confirmation screen).
-4. Click **Reschedule** to move the appointment to another time slot, or click **Cancel Booking** and verify that any waitlisted customer for that date/service is automatically marked `notified`.
-
-### 2.4 Stripe & PayPal Webhook Simulation via `curl`
-
-Test the Stripe webhook endpoint locally:
 ```bash
-curl -X POST http://localhost/wp-json/chronoforge/v1/payments/simulate-complete \
-  -H "Content-Type: application/json" \
-  -d '{"booking_code":"CF-100001","gateway":"stripe"}'
+# PHP syntax
+find . -name '*.php' -not -path './tests/e2e/node_modules/*' -print0 | xargs -0 -n1 php -l
+
+# JavaScript syntax
+for f in assets/js/*.js; do node --check "$f"; done
 ```
 
 ---
 
-## 3. Common Troubleshooting & Debug Logs
+## 2. The end-to-end suite
 
-- **Enable WordPress Debug Log:** Add the following to `wp-config.php`:
+### 2.1 What it covers
+
+| Suite | Files | What it proves |
+| :--- | :--- | :--- |
+| Payments (API) | `api/payments.spec.js` | Stripe full payment and PayPal deposit end to end; forged return links, swapped sessions and changed amounts are rejected; cancel then retry with the other gateway; gateway outage releases the slot; no open redirects; Stripe webhook signature, stale-event and replay checks; PayPal webhook verification; hold expiry, late payment and late webhook; partial and full refunds through both gateways; refunds need admin. |
+| Booking engine (API) | `api/bookings.spec.js` | Admin/staff endpoints need auth; secrets never reach the browser; validation; prices worked out on the server (extras, guests, coupons, 100% coupons); two people booking the same last slot at once → exactly one succeeds; recurring series; customer portal lookup, reschedule, cancel, notice window; staff see only their own appointments; event seats are atomic and sell out correctly; event tickets paid with Stripe; waitlist. |
+| Browser | `ui/*.spec.js` | A real Chromium browser drives the booking wizard (Stripe, PayPal cancel → card, pay at venue, cancel hold, validation), the events page, the customer portal (lookup, reschedule, cancel, email link), the staff portal (private link, no link, forged link) and every admin tab, including settings, Test Connection, refunds and walk-in validation. Every browser test also fails on any JavaScript error. |
+| Static demo | `demo/demo.spec.js` | The Vercel demo page (`index.html` + `cf-demo-mock.js`) still works: booking, portal lookup and all admin tabs. Needs no WordPress. |
+
+### 2.2 About the payment gateways in tests
+The tests never contact the real Stripe or PayPal. `tests/e2e/fake-gateways.mjs` is a small local server that copies the parts of the Stripe and PayPal REST APIs the plugin uses: Checkout Sessions, refunds, OAuth, Orders v2, capture, refunds and webhook verification. It also serves stand-in hosted checkout pages with **Pay** / **Cancel** buttons. The test-only must-use plugin `tests/e2e/mu-plugin/cf-fake-gateways.php` points the plugin at that server through the `chronoforge_stripe_api_base` and `chronoforge_paypal_api_base` filters, and logs outgoing emails instead of sending them.
+
+Because the fake follows the documented API formats but is not Stripe or PayPal, do one manual test booking with real Stripe test keys and a PayPal sandbox account before going live (see [SETUP.md](../SETUP.md#4-connecting-stripe-and-paypal)).
+
+> **Never install `cf-fake-gateways.php` on a real site.** It reroutes all payments to `127.0.0.1`.
+
+### 2.3 Running it
+
+Requirements: Node 18+, PHP 8, MySQL/MariaDB, WP-CLI, and a **throwaway** WordPress site. The tests create bookings, change settings and empty some test events.
+
+1. Install WordPress at `http://localhost:8080` (or set `CF_BASE_URL`), activate ChronoForge, and create pages with these shortcodes, in this order, so they get IDs 5–9, or edit `PAGES` in `ui/ui-helpers.js`:
+   `[chronoforge_booking]`, `[chronoforge_events]`, `[chronoforge_customer_portal]`, `[chronoforge_staff_portal]`, `[chronoforge_catalog]`.
+2. Copy `tests/e2e/mu-plugin/cf-fake-gateways.php` into `wp-content/mu-plugins/`.
+3. Add `define( 'WP_ENVIRONMENT_TYPE', 'local' );` to `wp-config.php` (lets application passwords work over plain HTTP), then create an application password for an administrator:
+   ```bash
+   wp user application-password create admin e2e --porcelain
+   ```
+4. Install and run:
+   ```bash
+   cd tests/e2e
+   npm ci
+   export CF_ADMIN_APP_PASSWORD='xxxx xxxx xxxx xxxx xxxx xxxx'   # from step 3
+   export CF_ADMIN_PASSWORD='your-admin-login-password'          # used by the admin browser tests (default: admin)
+   npx playwright test            # everything
+   npm run test:api               # API only
+   npm run test:ui                # browser only
+   npm run test:demo              # static demo only (no WordPress needed)
+   ```
+   Playwright starts the fake gateway server (port 4242) and the demo file server (port 4243) itself. `global-setup.js` sets the gateway keys, portal URLs and holds before the run.
+
+Optional environment variables: `CF_BASE_URL`, `CF_ADMIN_USER` (default `admin`), `CF_WP_CLI` (path to `wp`), `CF_FAKE_GATEWAY_ORIGIN`.
+
+### 2.4 Last result
+65 tests (46 API, 16 browser, 3 demo) passed twice in a row on WordPress 6.8, PHP 8 and MariaDB, using the plain `?page_id=` / `?rest_route=` permalink setting.
+
+---
+
+## 3. Manual checklist before going live
+
+1. **Stripe test mode:** book with card `4242 4242 4242 4242` → booking shows *Confirmed*, ledger shows the payment, customer gets the email. In Stripe → Webhooks, the endpoint shows `200` responses.
+2. **Stripe decline:** card `4000 0000 0000 0002` → Stripe shows the decline. Go back → booking stays on hold with *Pay with Card / PayPal* buttons.
+3. **PayPal sandbox:** pay with a sandbox personal account → *Confirmed*. Cancel on PayPal → booking stays on hold.
+4. **Refund** from **Coupons & Payments** → the refund appears in Stripe/PayPal.
+5. **Hold expiry:** start a card payment and close the tab. After the hold time (default 30 min) the slot is bookable again.
+6. **Customer portal:** open the *Manage booking* link from the confirmation email → reschedule and cancel work within the notice window.
+7. **Staff portal:** open a staff member's private link (**Employees → Copy private link**) → only their appointments show.
+
+---
+
+## 4. Troubleshooting
+
+- **Enable the debug log** in `wp-config.php`:
   ```php
   define( 'WP_DEBUG', true );
   define( 'WP_DEBUG_LOG', true );
   define( 'WP_DEBUG_DISPLAY', false );
   ```
-- **REST API 404 Errors:** Go to **WP Admin → Settings → Permalinks** and click **Save Changes** (select **Post name**) to flush WordPress rewrite rules.
-- **Elementor Widget Not Showing:** Ensure Elementor (Free) is active; ChronoForge hooks into `elementor/widgets/register` automatically whenever Elementor is loaded.
+- **"Test Connection" fails:** check that the key matches the mode (`sk_test_` keys with Stripe test mode; PayPal *Sandbox* credentials with the Sandbox environment). The server must be able to reach `api.stripe.com` / `api-m.paypal.com` over HTTPS.
+- **Payments confirm but webhooks show errors:** the Stripe signing secret or PayPal Webhook ID in Settings does not match the endpoint. Each Stripe endpoint has its own `whsec_…`.
+- **Booking stays "pending" after paying:** the customer closed the browser before returning *and* webhooks are not set up. Set up webhooks (SETUP.md §4); the payment is then picked up automatically.
+- **"Payment needs review" email:** a payment arrived after the hold expired and someone else had already taken the slot. Refund it from the ledger or contact the customer.
+- **REST API 404 errors:** go to **Settings → Permalinks** and click **Save Changes**.
+- **Elementor widget not showing:** make sure Elementor (Free) is active.
