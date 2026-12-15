@@ -1,0 +1,2833 @@
+# Copyright (C) 2026 Laraib Shahzad
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: ChronoForge Booking 1.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Laraibshah297/chronoforge-booking/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-15T11:07:18+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: chronoforge-booking\n"
+
+#. Plugin Name of the plugin
+#: chronoforge-booking.php
+#: includes/class-cf-admin.php:27
+#: includes/class-cf-elementor.php:35
+msgid "ChronoForge Booking"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: chronoforge-booking.php
+msgid "https://github.com/Laraibshah297/chronoforge-booking"
+msgstr ""
+
+#. Description of the plugin
+#: chronoforge-booking.php
+msgid "Appointment and event booking for WordPress: step-by-step booking wizard, service catalog, events and tickets, customer and staff portals, waitlists, Elementor widgets, and Stripe, PayPal and offline payments."
+msgstr ""
+
+#. Author of the plugin
+#: chronoforge-booking.php
+msgid "Laraib Shahzad"
+msgstr ""
+
+#. Author URI of the plugin
+#: chronoforge-booking.php
+msgid "https://laraibshahzad.com"
+msgstr ""
+
+#: includes/class-cf-admin.php:28
+msgid "Bookings"
+msgstr ""
+
+#: includes/class-cf-admin.php:37
+#: includes/class-cf-admin.php:38
+#: includes/class-cf-admin.php:39
+#: includes/class-cf-admin.php:40
+#: includes/class-cf-admin.php:41
+#: includes/class-cf-admin.php:42
+#: includes/class-cf-admin.php:43
+#: includes/class-cf-admin.php:44
+#: includes/class-cf-admin.php:45
+#, php-format
+msgid "%s"
+msgstr ""
+
+#. translators: %s: admin page name.
+#: includes/class-cf-admin.php:56
+#, php-format
+msgid "ChronoForge — %s"
+msgstr ""
+
+#: includes/class-cf-admin.php:78
+msgid "Loading bookings…"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+msgid "Booking Code"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: includes/class-cf-notifications.php:226
+#: assets/js/cf-admin.js:379
+#: assets/js/cf-admin.js:755
+msgid "Date"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:168
+msgid "Start"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:168
+msgid "End"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: includes/class-cf-notifications.php:224
+#: includes/widgets/class-cf-elementor-booking-widget.php:48
+#: includes/widgets/class-cf-elementor-button-widget.php:68
+#: assets/js/cf-admin.js:286
+#: assets/js/cf-admin.js:366
+#: assets/js/cf-admin.js:781
+#: assets/js/cf-public.js:1649
+msgid "Service"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+msgid "Staff"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:755
+msgid "Customer"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:561
+#: assets/js/cf-admin.js:781
+#: assets/js/cf-admin.js:913
+msgid "Email"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:153
+msgid "Phone"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: includes/class-cf-notifications.php:230
+#: assets/js/cf-public.js:1073
+msgid "Total"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: includes/class-cf-notifications.php:231
+#: assets/js/cf-admin.js:648
+msgid "Paid"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:289
+#: assets/js/cf-admin.js:755
+msgid "Gateway"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+msgid "Payment Status"
+msgstr ""
+
+#: includes/class-cf-admin.php:118
+#: assets/js/cf-admin.js:155
+#: assets/js/cf-admin.js:290
+#: assets/js/cf-admin.js:411
+#: assets/js/cf-admin.js:564
+#: assets/js/cf-admin.js:625
+#: assets/js/cf-admin.js:648
+#: assets/js/cf-admin.js:738
+#: assets/js/cf-admin.js:755
+#: assets/js/cf-admin.js:781
+msgid "Status"
+msgstr ""
+
+#: includes/class-cf-bookings.php:165
+msgid "Please complete all required service, date, time, and customer fields."
+msgstr ""
+
+#: includes/class-cf-bookings.php:168
+#: assets/js/cf-public.js:1416
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: includes/class-cf-bookings.php:174
+msgid "Selected service could not be found."
+msgstr ""
+
+#. translators: %d: maximum number of people.
+#: includes/class-cf-bookings.php:177
+#, php-format
+msgid "This service allows at most %d people per booking."
+msgstr ""
+
+#. translators: %s: field label.
+#: includes/class-cf-bookings.php:184
+#, php-format
+msgid "\"%s\" is required."
+msgstr ""
+
+#: includes/class-cf-bookings.php:201
+#: includes/class-cf-events.php:50
+#: includes/class-cf-rest.php:424
+msgid "The selected payment method is not available."
+msgstr ""
+
+#: includes/class-cf-bookings.php:206
+msgid "We are processing many bookings right now. Please try again."
+msgstr ""
+
+#: includes/class-cf-bookings.php:213
+msgid "That time slot was just booked or is no longer available. Please pick another time."
+msgstr ""
+
+#: includes/class-cf-bookings.php:287
+msgid "Could not save the booking. Please try again."
+msgstr ""
+
+#. translators: %s: gateway error message.
+#: includes/class-cf-bookings.php:344
+#, php-format
+msgid "We could not start the online payment: %s Please try another payment method."
+msgstr ""
+
+#: includes/class-cf-bookings.php:550
+msgid "Your payment will be refunded according to our cancellation policy."
+msgstr ""
+
+#: includes/class-cf-bookings.php:551
+msgid "Your appointment has been cancelled."
+msgstr ""
+
+#: includes/class-cf-bookings.php:568
+msgid "Please try again."
+msgstr ""
+
+#: includes/class-cf-bookings.php:574
+msgid "The requested new time slot is not available."
+msgstr ""
+
+#. translators: 1: date, 2: time.
+#: includes/class-cf-bookings.php:597
+#, php-format
+msgid "Appointment rescheduled to %1$s at %2$s."
+msgstr ""
+
+#: includes/class-cf-db.php:61
+#: includes/gateways/class-cf-gateway-bank.php:21
+#: assets/js/cf-admin.js:893
+msgid "Bank transfer"
+msgstr ""
+
+#: includes/class-cf-db.php:432
+msgid "Main location"
+msgstr ""
+
+#: includes/class-cf-emails.php:26
+msgid "Booking confirmed (customer)"
+msgstr ""
+
+#: includes/class-cf-emails.php:28
+msgid "[{business_name}] Booking Confirmed — {service} ({booking_code})"
+msgstr ""
+
+#: includes/class-cf-emails.php:29
+msgid ""
+"Hello {first_name},\n"
+"\n"
+"Your appointment with {business_name} is confirmed.\n"
+"\n"
+"{booking_details}\n"
+"\n"
+"{payment_instructions}\n"
+"\n"
+"{manage_button}\n"
+"\n"
+"Thank you,\n"
+"{business_name}"
+msgstr ""
+
+#: includes/class-cf-emails.php:32
+msgid "Booking rescheduled (customer)"
+msgstr ""
+
+#: includes/class-cf-emails.php:34
+msgid "[{business_name}] Booking Rescheduled — {service} ({booking_code})"
+msgstr ""
+
+#: includes/class-cf-emails.php:35
+msgid ""
+"Hello {first_name},\n"
+"\n"
+"Your appointment has been moved to {date} at {time}.\n"
+"\n"
+"{booking_details}\n"
+"\n"
+"{manage_button}\n"
+"\n"
+"Thank you,\n"
+"{business_name}"
+msgstr ""
+
+#: includes/class-cf-emails.php:38
+msgid "Appointment reminder, 24 hours before (customer)"
+msgstr ""
+
+#: includes/class-cf-emails.php:40
+msgid "[{business_name}] Reminder: {service} on {date} at {time}"
+msgstr ""
+
+#: includes/class-cf-emails.php:41
+msgid ""
+"Hello {first_name},\n"
+"\n"
+"This is a friendly reminder of your upcoming appointment.\n"
+"\n"
+"{booking_details}\n"
+"\n"
+"{manage_button}\n"
+"\n"
+"See you soon,\n"
+"{business_name}"
+msgstr ""
+
+#: includes/class-cf-emails.php:44
+msgid "Booking cancelled (customer)"
+msgstr ""
+
+#: includes/class-cf-emails.php:46
+msgid "[{business_name}] Booking Cancelled — {service} ({booking_code})"
+msgstr ""
+
+#: includes/class-cf-emails.php:47
+msgid ""
+"Hello {first_name},\n"
+"\n"
+"Your appointment {booking_code} ({service} on {date} at {time}) has been cancelled.\n"
+"\n"
+"{refund_note}\n"
+"\n"
+"We hope to see you again soon,\n"
+"{business_name}"
+msgstr ""
+
+#: includes/class-cf-emails.php:50
+msgid "Event ticket (customer)"
+msgstr ""
+
+#: includes/class-cf-emails.php:52
+msgid "[{business_name}] Your ticket for {event} ({ticket_code})"
+msgstr ""
+
+#: includes/class-cf-emails.php:53
+msgid ""
+"Hello {customer_name},\n"
+"\n"
+"You're booked!\n"
+"\n"
+"Event: {event}\n"
+"Date: {date}\n"
+"Time: {time} – {end_time}\n"
+"Tickets: {tickets}\n"
+"Ticket code: {ticket_code}\n"
+"Total: {total} ({payment_state})\n"
+"\n"
+"{payment_instructions}\n"
+"\n"
+"See you there,\n"
+"{business_name}"
+msgstr ""
+
+#: includes/class-cf-emails.php:56
+msgid "Waitlist: a spot opened (customer)"
+msgstr ""
+
+#: includes/class-cf-emails.php:58
+msgid "[{business_name}] A spot just opened for {service} on {date}!"
+msgstr ""
+
+#: includes/class-cf-emails.php:59
+msgid ""
+"Hello {customer_name},\n"
+"\n"
+"Good news! {time} just opened up for {service} on {date}.\n"
+"\n"
+"Book it before someone else does: {booking_url}\n"
+"\n"
+"{business_name}"
+msgstr ""
+
+#: includes/class-cf-emails.php:62
+msgid "New booking (business)"
+msgstr ""
+
+#: includes/class-cf-emails.php:64
+msgid "[{business_name}] New booking {booking_code}"
+msgstr ""
+
+#: includes/class-cf-emails.php:65
+msgid ""
+"New booking {booking_code} ({booking_state}).\n"
+"\n"
+"Customer: {customer_name} ({customer_email}) {customer_phone}\n"
+"\n"
+"{booking_details}\n"
+"\n"
+"Payment method: {payment_method}"
+msgstr ""
+
+#: includes/class-cf-emails.php:68
+msgid "Booking cancelled (business)"
+msgstr ""
+
+#: includes/class-cf-emails.php:70
+msgid "[{business_name}] Cancelled: {booking_code}"
+msgstr ""
+
+#: includes/class-cf-emails.php:71
+msgid "Booking {booking_code} for {customer_name} ({service} on {date} at {time}) was cancelled."
+msgstr ""
+
+#: includes/class-cf-emails.php:74
+msgid "Payment needs review (business)"
+msgstr ""
+
+#: includes/class-cf-emails.php:76
+msgid "[{business_name}] Action needed: payment for expired booking {booking_code}"
+msgstr ""
+
+#: includes/class-cf-emails.php:77
+msgid ""
+"A payment of {amount} was received for {booking_code} after its reservation had expired and the time was taken by someone else.\n"
+"\n"
+"Please contact the customer to rebook, or refund the payment from Bookings → Coupons & Payments."
+msgstr ""
+
+#: includes/class-cf-events.php:34
+#: assets/js/cf-public.js:1854
+msgid "Please enter the attendee name and a valid email address."
+msgstr ""
+
+#: includes/class-cf-events.php:40
+msgid "Event not found."
+msgstr ""
+
+#: includes/class-cf-events.php:43
+msgid "Bookings for this event are closed."
+msgstr ""
+
+#: includes/class-cf-events.php:59
+msgid "Not enough remaining seats for this event. Please join the waitlist."
+msgstr ""
+
+#. translators: %s: gateway error message.
+#: includes/class-cf-events.php:115
+#, php-format
+msgid "We could not start the online payment: %s"
+msgstr ""
+
+#: includes/class-cf-notifications.php:33
+msgid "Every 5 minutes (ChronoForge)"
+msgstr ""
+
+#. translators: 1: service name, 2: staff name.
+#: includes/class-cf-notifications.php:88
+#, php-format
+msgid "%1$s with %2$s"
+msgstr ""
+
+#. translators: %s: booking code.
+#: includes/class-cf-notifications.php:90
+#: includes/class-cf-notifications.php:136
+#, php-format
+msgid "Booking code: %s"
+msgstr ""
+
+#: includes/class-cf-notifications.php:203
+#: assets/js/cf-public.js:1782
+msgid "Free"
+msgstr ""
+
+#: includes/class-cf-notifications.php:223
+msgid "Booking code"
+msgstr ""
+
+#: includes/class-cf-notifications.php:225
+#: assets/js/cf-admin.js:287
+#: assets/js/cf-admin.js:372
+msgid "Specialist"
+msgstr ""
+
+#: includes/class-cf-notifications.php:227
+msgid "Time"
+msgstr ""
+
+#: includes/class-cf-notifications.php:228
+#: includes/widgets/class-cf-elementor-booking-widget.php:51
+msgid "Location"
+msgstr ""
+
+#: includes/class-cf-notifications.php:229
+msgid "Join online"
+msgstr ""
+
+#: includes/class-cf-notifications.php:232
+msgid "Balance due"
+msgstr ""
+
+#. translators: %s: booking code.
+#: includes/class-cf-notifications.php:265
+#: includes/class-cf-notifications.php:273
+#, php-format
+msgid "To reschedule or cancel, use your booking code %s and this email address on our website."
+msgstr ""
+
+#: includes/class-cf-notifications.php:269
+msgid "Reschedule or cancel"
+msgstr ""
+
+#: includes/class-cf-notifications.php:280
+msgid "awaiting online payment"
+msgstr ""
+
+#: includes/class-cf-notifications.php:280
+msgid "confirmed"
+msgstr ""
+
+#. translators: %s: amount paid.
+#: includes/class-cf-notifications.php:284
+#, php-format
+msgid "You paid %s. Any refund will be processed according to our cancellation policy."
+msgstr ""
+
+#: includes/class-cf-notifications.php:400
+msgid "paid"
+msgstr ""
+
+#: includes/class-cf-notifications.php:400
+msgid "pay at the door"
+msgstr ""
+
+#: includes/class-cf-notifications.php:449
+msgid "A time slot"
+msgstr ""
+
+#: includes/class-cf-payments.php:151
+msgid "Please enter a coupon code."
+msgstr ""
+
+#: includes/class-cf-payments.php:164
+msgid "Invalid or inactive coupon code."
+msgstr ""
+
+#: includes/class-cf-payments.php:171
+msgid "This coupon has reached its usage limit."
+msgstr ""
+
+#: includes/class-cf-payments.php:178
+msgid "This coupon has expired."
+msgstr ""
+
+#. translators: %0.2f: minimum amount.
+#: includes/class-cf-payments.php:185
+#, php-format
+msgid "Minimum order amount of %0.2f required for this coupon."
+msgstr ""
+
+#. translators: 1: coupon code, 2: discount amount.
+#: includes/class-cf-payments.php:201
+#, php-format
+msgid "Coupon %1$s applied (-%2$0.2f)!"
+msgstr ""
+
+#: includes/class-cf-payments.php:408
+msgid "Event ticket"
+msgstr ""
+
+#: includes/class-cf-payments.php:475
+#: includes/class-cf-payments.php:828
+msgid "Payment record not found."
+msgstr ""
+
+#: includes/class-cf-payments.php:478
+msgid "This payment is no longer awaiting checkout."
+msgstr ""
+
+#: includes/class-cf-payments.php:481
+msgid "This payment method is not available right now."
+msgstr ""
+
+#: includes/class-cf-payments.php:488
+msgid "Unsupported payment gateway."
+msgstr ""
+
+#: includes/class-cf-payments.php:545
+msgid "Stripe did not return a checkout URL."
+msgstr ""
+
+#: includes/class-cf-payments.php:608
+msgid "PayPal did not return an approval URL."
+msgstr ""
+
+#: includes/class-cf-payments.php:639
+msgid "We could not find that payment."
+msgstr ""
+
+#: includes/class-cf-payments.php:646
+#: includes/class-cf-payments.php:678
+msgid "Payment received — your booking is confirmed."
+msgstr ""
+
+#: includes/class-cf-payments.php:653
+msgid "Payment was not completed."
+msgstr ""
+
+#: includes/class-cf-payments.php:660
+msgid "This checkout has expired. Please make a new booking."
+msgstr ""
+
+#: includes/class-cf-payments.php:667
+msgid "Unsupported gateway."
+msgstr ""
+
+#: includes/class-cf-payments.php:691
+msgid "Unknown Stripe checkout session."
+msgstr ""
+
+#: includes/class-cf-payments.php:709
+msgid "Stripe session does not belong to this booking."
+msgstr ""
+
+#: includes/class-cf-payments.php:712
+msgid "Stripe session reference mismatch."
+msgstr ""
+
+#: includes/class-cf-payments.php:717
+msgid "Your payment is processing. You will receive a confirmation email once it clears."
+msgstr ""
+
+#: includes/class-cf-payments.php:719
+msgid "Stripe reports this checkout as unpaid."
+msgstr ""
+
+#: includes/class-cf-payments.php:722
+msgid "Payment currency does not match the booking."
+msgstr ""
+
+#: includes/class-cf-payments.php:725
+#: includes/class-cf-payments.php:803
+msgid "Paid amount does not match the booking total."
+msgstr ""
+
+#: includes/class-cf-payments.php:750
+msgid "Unknown PayPal order."
+msgstr ""
+
+#: includes/class-cf-payments.php:756
+msgid "This booking hold has expired, so the PayPal payment was not captured."
+msgstr ""
+
+#: includes/class-cf-payments.php:783
+msgid "PayPal order does not belong to this booking."
+msgstr ""
+
+#: includes/class-cf-payments.php:789
+msgid "PayPal has not captured this payment."
+msgstr ""
+
+#: includes/class-cf-payments.php:794
+msgid "PayPal is reviewing this payment. You will receive a confirmation email once it clears."
+msgstr ""
+
+#: includes/class-cf-payments.php:1075
+msgid "Payment not found."
+msgstr ""
+
+#: includes/class-cf-payments.php:1078
+msgid "Only completed payments can be refunded."
+msgstr ""
+
+#: includes/class-cf-payments.php:1082
+#: includes/gateways/class-cf-gateway.php:120
+msgid "Payments made with this method must be refunded manually."
+msgstr ""
+
+#. translators: %0.2f: maximum refundable amount.
+#: includes/class-cf-payments.php:1088
+#, php-format
+msgid "Refund amount must be between 0.01 and %0.2f."
+msgstr ""
+
+#: includes/class-cf-payments.php:1198
+msgid "Stripe webhook signing secret is not configured."
+msgstr ""
+
+#: includes/class-cf-payments.php:1201
+msgid "Invalid Stripe webhook signature."
+msgstr ""
+
+#: includes/class-cf-payments.php:1255
+msgid "PayPal webhook ID is not configured."
+msgstr ""
+
+#: includes/class-cf-payments.php:1260
+msgid "Invalid JSON."
+msgstr ""
+
+#: includes/class-cf-payments.php:1277
+msgid "Invalid PayPal webhook signature."
+msgstr ""
+
+#: includes/class-cf-payments.php:1350
+msgid "Unknown gateway."
+msgstr ""
+
+#: includes/class-cf-payments.php:1380
+msgid "Stripe is not configured."
+msgstr ""
+
+#. translators: %s: error message.
+#: includes/class-cf-payments.php:1404
+#, php-format
+msgid "Could not reach Stripe: %s"
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: includes/class-cf-payments.php:1411
+#: includes/class-cf-payments.php:1517
+#, php-format
+msgid "Unexpected response (HTTP %d)."
+msgstr ""
+
+#: includes/class-cf-payments.php:1443
+msgid "Add your PayPal Client ID and Secret first."
+msgstr ""
+
+#. translators: %s: error message.
+#: includes/class-cf-payments.php:1458
+#: includes/class-cf-payments.php:1503
+#, php-format
+msgid "Could not reach PayPal: %s"
+msgstr ""
+
+#: includes/class-cf-payments.php:1462
+msgid "Authentication failed — check the Client ID, Secret and Sandbox/Live mode."
+msgstr ""
+
+#: includes/class-cf-rest.php:390
+#: includes/class-cf-rest.php:410
+msgid "Booking not found."
+msgstr ""
+
+#: includes/class-cf-rest.php:413
+#: includes/class-cf-rest.php:419
+msgid "This booking is no longer awaiting payment."
+msgstr ""
+
+#: includes/class-cf-rest.php:498
+msgid "Name and a valid email are required to join the priority waitlist."
+msgstr ""
+
+#: includes/class-cf-rest.php:501
+msgid "Please choose a valid date."
+msgstr ""
+
+#: includes/class-cf-rest.php:522
+msgid "You are on the priority waitlist! We will notify you automatically the moment a spot opens."
+msgstr ""
+
+#: includes/class-cf-rest.php:547
+msgid "Please enter your email address and booking code."
+msgstr ""
+
+#: includes/class-cf-rest.php:551
+msgid "No matching booking found for those details."
+msgstr ""
+
+#: includes/class-cf-rest.php:590
+msgid "Your ticket reservation has been released."
+msgstr ""
+
+#: includes/class-cf-rest.php:594
+msgid "Invalid booking manage token."
+msgstr ""
+
+#. translators: %d: hours.
+#: includes/class-cf-rest.php:604
+#, php-format
+msgid "Changes must be made at least %d hours before the appointment. Please contact us directly."
+msgstr ""
+
+#: includes/class-cf-rest.php:615
+msgid "Please select a new date and time slot."
+msgstr ""
+
+#: includes/class-cf-rest.php:618
+msgid "Please complete payment before rescheduling."
+msgstr ""
+
+#: includes/class-cf-rest.php:624
+msgid "Unsupported portal action."
+msgstr ""
+
+#: includes/class-cf-rest.php:650
+msgid "This staff portal link is invalid or has been revoked."
+msgstr ""
+
+#: includes/class-cf-rest.php:670
+msgid "Please log in or open your personal staff portal link to view your schedule."
+msgstr ""
+
+#: includes/class-cf-rest.php:735
+msgid "Invalid appointment status."
+msgstr ""
+
+#: includes/class-cf-rest.php:741
+msgid "Appointment not found in your schedule."
+msgstr ""
+
+#: includes/class-cf-rest.php:853
+msgid "No services are available for booking right now."
+msgstr ""
+
+#: includes/class-cf-rest.php:1019
+msgid "Appointment not found."
+msgstr ""
+
+#: includes/class-cf-rest.php:1024
+msgid "Invalid status."
+msgstr ""
+
+#: includes/class-cf-rest.php:1101
+msgid "Service name is required."
+msgstr ""
+
+#: includes/class-cf-rest.php:1177
+msgid "Category name is required."
+msgstr ""
+
+#: includes/class-cf-rest.php:1209
+msgid "Extra name and service are required."
+msgstr ""
+
+#: includes/class-cf-rest.php:1289
+msgid "First name and a valid email are required."
+msgstr ""
+
+#: includes/class-cf-rest.php:1295
+msgid "Shift end must be after shift start."
+msgstr ""
+
+#. translators: %d: ISO day number (1 = Monday).
+#: includes/class-cf-rest.php:1323
+#, php-format
+msgid "Working hours for day %d: the end time must be after the start time."
+msgstr ""
+
+#: includes/class-cf-rest.php:1424
+msgid "Please choose a valid start and end date."
+msgstr ""
+
+#: includes/class-cf-rest.php:1504
+msgid "Title, a valid date, and a start time before the end time are required."
+msgstr ""
+
+#: includes/class-cf-rest.php:1580
+msgid "Coupon code is required (letters, numbers, - and _)."
+msgstr ""
+
+#: includes/class-cf-rest.php:1585
+msgid "Percentage discounts cannot exceed 100%."
+msgstr ""
+
+#: includes/class-cf-rest.php:1685
+msgid "You are not allowed to change payment settings."
+msgstr ""
+
+#: includes/class-cf-rest.php:1710
+msgid "Demo data can only be loaded into an empty site (no services, staff or bookings yet)."
+msgstr ""
+
+#: includes/class-cf-rest.php:1716
+msgid "Demo services, staff, events and coupons were added."
+msgstr ""
+
+#: includes/class-cf-rest.php:1778
+msgid "Currency must be a 3-letter ISO code such as USD, EUR or GBP."
+msgstr ""
+
+#: includes/class-cf-rest.php:1824
+msgid "The Stripe secret key should start with sk_test_ or sk_live_ (not the publishable pk_ key)."
+msgstr ""
+
+#: includes/class-cf-rest.php:1827
+msgid "The Stripe webhook signing secret should start with whsec_."
+msgstr ""
+
+#: includes/class-cf-roles.php:36
+msgid "Booking Manager"
+msgstr ""
+
+#: includes/class-cf-security.php:91
+msgid "Too many requests from your connection. Please wait a little and try again, or contact us directly."
+msgstr ""
+
+#: includes/class-cf-shortcodes.php:74
+#: includes/widgets/class-cf-elementor-booking-widget.php:45
+msgid "Schedule Your Appointment"
+msgstr ""
+
+#: includes/class-cf-shortcodes.php:257
+#: includes/widgets/class-cf-elementor-button-widget.php:45
+msgid "Book now"
+msgstr ""
+
+#. translators: %s: staff member's first name.
+#: includes/class-cf-shortcodes.php:301
+#: includes/class-cf-shortcodes.php:337
+#: includes/widgets/class-cf-elementor-team-widget.php:80
+#, php-format
+msgid "Book with %s"
+msgstr ""
+
+#: includes/class-cf-shortcodes.php:343
+msgid "No team members to show yet."
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-bank.php:25
+msgid "Transfer the amount to our bank account; details are shown after booking"
+msgstr ""
+
+#. translators: 1: amount, 2: booking reference, 3: bank details.
+#: includes/gateways/class-cf-gateway-bank.php:44
+#, php-format
+msgid ""
+"Please transfer %1$s and use %2$s as the payment reference.\n"
+"%3$s"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-onsite.php:19
+#: assets/js/cf-public.js:35
+msgid "Pay at venue"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-onsite.php:23
+#: assets/js/cf-public.js:35
+msgid "Book now and pay in person at your appointment"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-paypal.php:19
+msgid "PayPal"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-paypal.php:23
+#: assets/js/cf-public.js:34
+msgid "Pay with your PayPal account or Pay Later"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-paypal.php:50
+msgid "PayPal order mismatch."
+msgstr ""
+
+#. translators: %s: SANDBOX or LIVE.
+#: includes/gateways/class-cf-gateway-paypal.php:83
+#, php-format
+msgid "Connected to PayPal (%s)."
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-stripe.php:19
+#: assets/js/cf-public.js:33
+msgid "Card"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-stripe.php:23
+#: assets/js/cf-public.js:33
+msgid "Visa, Mastercard, Amex, Apple Pay and Google Pay, secured by Stripe"
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-stripe.php:76
+msgid "Add your Stripe secret key first."
+msgstr ""
+
+#: includes/gateways/class-cf-gateway-stripe.php:82
+msgid "Stripe secret keys start with sk_test_ or sk_live_."
+msgstr ""
+
+#. translators: %s: TEST or LIVE.
+#: includes/gateways/class-cf-gateway-stripe.php:96
+#, php-format
+msgid "Connected to Stripe in %s mode."
+msgstr ""
+
+#: includes/gateways/class-cf-gateway.php:98
+#: includes/gateways/class-cf-gateway.php:109
+msgid "This payment method does not use an online checkout."
+msgstr ""
+
+#: includes/gateways/class-cf-gateway.php:131
+msgid "Ready."
+msgstr ""
+
+#: includes/gateways/class-cf-gateway.php:131
+msgid "Not configured."
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:21
+#: includes/widgets/class-cf-elementor-booking-widget.php:36
+msgid "Booking Form"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:43
+msgid "Title"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:48
+#: includes/widgets/class-cf-elementor-button-widget.php:68
+msgid "Customer chooses"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:48
+msgid "Pick one to offer only this service."
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:49
+#: includes/widgets/class-cf-elementor-button-widget.php:70
+msgid "Show category"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:49
+#: includes/widgets/class-cf-elementor-button-widget.php:70
+#: includes/widgets/class-cf-elementor-catalog-widget.php:40
+msgid "All categories"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:50
+#: includes/widgets/class-cf-elementor-button-widget.php:69
+msgid "Staff member"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:50
+#: includes/widgets/class-cf-elementor-button-widget.php:69
+msgid "Any available"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:51
+msgid "Any location"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-booking-widget.php:55
+msgid "Show summary sidebar"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:21
+msgid "Book Now Button"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:36
+msgid "Button"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:43
+#: includes/widgets/class-cf-elementor-widget-base.php:120
+msgid "Text"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:51
+msgid "On click"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:55
+msgid "Open booking form in a popup"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:56
+msgid "Go to a page"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:63
+msgid "Link"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:74
+msgid "Alignment"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:78
+msgid "Left"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:82
+msgid "Center"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:86
+msgid "Right"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:90
+msgid "Full width"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:108
+msgid "Popup"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-button-widget.php:115
+#: includes/widgets/class-cf-elementor-widget-base.php:119
+msgid "Brand color"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-catalog-widget.php:21
+msgid "Service Catalog"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-catalog-widget.php:36
+msgid "Catalog"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-catalog-widget.php:40
+msgid "Start on category"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-catalog-widget.php:44
+#: includes/widgets/class-cf-elementor-team-widget.php:44
+msgid "Columns"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-catalog-widget.php:61
+msgid "Show search and category tabs"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-events-widget.php:21
+msgid "Events & Classes"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-events-widget.php:36
+msgid "Events"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-events-widget.php:43
+msgid "How many events"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-portal-widget.php:19
+#: includes/widgets/class-cf-elementor-portal-widget.php:34
+msgid "Customer Panel"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-portal-widget.php:42
+msgid "Customers look up their bookings with their email and booking code, then reschedule, cancel or pay online."
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-staff-widget.php:19
+#: includes/widgets/class-cf-elementor-staff-widget.php:34
+msgid "Employee Panel"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-staff-widget.php:42
+msgid "Staff sign in with their private portal link to see their agenda and check customers in."
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:21
+msgid "Team Members"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:36
+msgid "Team"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:40
+msgid "Only people who do"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:40
+msgid "Everyone"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:60
+msgid "Show bio"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:61
+msgid "Show services"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:62
+msgid "Show booking button"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:78
+msgid "Button text"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-team-widget.php:81
+#, php-format
+msgid "%s is replaced with the first name."
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:114
+msgid "Colors"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:121
+msgid "Secondary text"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:122
+msgid "Card background"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:123
+msgid "Soft background"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:124
+msgid "Borders"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:127
+msgid "Sidebar background"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:145
+msgid "Typography"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:153
+msgid "Body text"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:161
+msgid "Headings"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:171
+msgid "Shape & Spacing"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:178
+#: includes/widgets/class-cf-elementor-widget-base.php:291
+msgid "Corner radius"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:190
+msgid "Outer padding"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:202
+msgid "Card border"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:210
+msgid "Card shadow"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:229
+msgid "Buttons"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:241
+msgid "Normal"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:245
+#: includes/widgets/class-cf-elementor-widget-base.php:263
+msgid "Text color"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:253
+#: includes/widgets/class-cf-elementor-widget-base.php:271
+msgid "Background"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:259
+msgid "Hover"
+msgstr ""
+
+#: includes/widgets/class-cf-elementor-widget-base.php:281
+msgid "Padding"
+msgstr ""
+
+#: assets/js/cf-admin.js:68
+msgid "Request failed (HTTP "
+msgstr ""
+
+#: assets/js/cf-admin.js:85
+msgid "Dashboard"
+msgstr ""
+
+#: assets/js/cf-admin.js:86
+msgid "Schedule Calendar"
+msgstr ""
+
+#: assets/js/cf-admin.js:87
+msgid "Appointments"
+msgstr ""
+
+#: assets/js/cf-admin.js:88
+msgid "Services & Extras"
+msgstr ""
+
+#: assets/js/cf-admin.js:89
+msgid "Staff & Shifts"
+msgstr ""
+
+#: assets/js/cf-admin.js:90
+msgid "Events & Workshops"
+msgstr ""
+
+#: assets/js/cf-admin.js:91
+msgid "Customers CRM"
+msgstr ""
+
+#: assets/js/cf-admin.js:92
+msgid "Coupons & Payments"
+msgstr ""
+
+#: assets/js/cf-admin.js:93
+msgid "Settings & Gateways"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Monday"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Tuesday"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Wednesday"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Thursday"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Friday"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Saturday"
+msgstr ""
+
+#: assets/js/cf-admin.js:105
+msgid "Sunday"
+msgstr ""
+
+#: assets/js/cf-admin.js:113
+msgid "No working days"
+msgstr ""
+
+#: assets/js/cf-admin.js:119
+msgid "Nothing scheduled."
+msgstr ""
+
+#: assets/js/cf-admin.js:122
+msgid "every year"
+msgstr ""
+
+#: assets/js/cf-admin.js:124
+#: assets/js/cf-admin.js:578
+msgid "Remove"
+msgstr ""
+
+#: assets/js/cf-admin.js:131
+msgid "From"
+msgstr ""
+
+#: assets/js/cf-admin.js:132
+msgid "To (optional)"
+msgstr ""
+
+#: assets/js/cf-admin.js:133
+msgid "Note"
+msgstr ""
+
+#: assets/js/cf-admin.js:133
+msgid "e.g. Public holiday, vacation"
+msgstr ""
+
+#: assets/js/cf-admin.js:134
+msgid "Repeat every year"
+msgstr ""
+
+#: assets/js/cf-admin.js:136
+msgid "+ Add days off"
+msgstr ""
+
+#: assets/js/cf-admin.js:146
+#, js-format
+msgid "Edit %s"
+msgstr ""
+
+#: assets/js/cf-admin.js:147
+#: assets/js/cf-public.js:1809
+#: assets/js/cf-public.js:2051
+#: assets/js/cf-public.js:2311
+msgid "Close"
+msgstr ""
+
+#: assets/js/cf-admin.js:150
+#: assets/js/cf-admin.js:544
+#: assets/js/cf-public.js:837
+msgid "First Name *"
+msgstr ""
+
+#: assets/js/cf-admin.js:151
+#: assets/js/cf-public.js:841
+msgid "Last Name"
+msgstr ""
+
+#: assets/js/cf-admin.js:152
+#: assets/js/cf-admin.js:546
+msgid "Email *"
+msgstr ""
+
+#: assets/js/cf-admin.js:154
+#: assets/js/cf-admin.js:547
+msgid "Role / Title"
+msgstr ""
+
+#: assets/js/cf-admin.js:157
+msgid "Active (bookable)"
+msgstr ""
+
+#: assets/js/cf-admin.js:158
+msgid "Inactive"
+msgstr ""
+
+#: assets/js/cf-admin.js:162
+msgid "Services this person performs"
+msgstr ""
+
+#: assets/js/cf-admin.js:164
+msgid "Create a service first."
+msgstr ""
+
+#: assets/js/cf-admin.js:166
+msgid "Weekly working hours"
+msgstr ""
+
+#: assets/js/cf-admin.js:168
+msgid "Day"
+msgstr ""
+
+#: assets/js/cf-admin.js:168
+msgid "Works"
+msgstr ""
+
+#: assets/js/cf-admin.js:168
+msgid "Break from"
+msgstr ""
+
+#: assets/js/cf-admin.js:168
+msgid "Break to"
+msgstr ""
+
+#: assets/js/cf-admin.js:184
+msgid "Save staff member"
+msgstr ""
+
+#: assets/js/cf-admin.js:185
+msgid "Time off"
+msgstr ""
+
+#: assets/js/cf-admin.js:213
+msgid "Loading workspace..."
+msgstr ""
+
+#: assets/js/cf-admin.js:221
+msgid "Getting started"
+msgstr ""
+
+#: assets/js/cf-admin.js:222
+msgid "Add your services and staff, set working hours, then put the booking form on a page with the [chronoforge_booking] shortcode or the Elementor widget."
+msgstr ""
+
+#: assets/js/cf-admin.js:223
+msgid "Want to look around first? Load a sample catalog (services, staff, events and coupons). You can delete it later."
+msgstr ""
+
+#: assets/js/cf-admin.js:225
+msgid "Add a service"
+msgstr ""
+
+#: assets/js/cf-admin.js:226
+msgid "Load demo data"
+msgstr ""
+
+#: assets/js/cf-admin.js:232
+msgid "Executive Command Center"
+msgstr ""
+
+#: assets/js/cf-admin.js:233
+msgid "Real-time operational metrics, revenue performance, and upcoming schedule."
+msgstr ""
+
+#: assets/js/cf-admin.js:236
+msgid "+ New Appointment"
+msgstr ""
+
+#: assets/js/cf-admin.js:237
+msgid "Stripe & PayPal Keys"
+msgstr ""
+
+#: assets/js/cf-admin.js:243
+msgid "Booked Revenue"
+msgstr ""
+
+#: assets/js/cf-admin.js:251
+msgid "Confirmed Sessions"
+msgstr ""
+
+#: assets/js/cf-admin.js:259
+msgid "Active CRM Clients"
+msgstr ""
+
+#: assets/js/cf-admin.js:267
+msgid "Smart Waitlist"
+msgstr ""
+
+#: assets/js/cf-admin.js:271
+msgid "Auto-Fill Protection Active"
+msgstr ""
+
+#: assets/js/cf-admin.js:277
+msgid "Upcoming & Recent Appointments"
+msgstr ""
+
+#: assets/js/cf-admin.js:278
+msgid "Manage All"
+msgstr ""
+
+#: assets/js/cf-admin.js:283
+#: assets/js/cf-admin.js:755
+msgid "Reference"
+msgstr ""
+
+#: assets/js/cf-admin.js:284
+#: assets/js/cf-admin.js:406
+#: assets/js/cf-admin.js:622
+msgid "Date & Time"
+msgstr ""
+
+#: assets/js/cf-admin.js:285
+#: assets/js/cf-admin.js:407
+msgid "Client"
+msgstr ""
+
+#: assets/js/cf-admin.js:288
+#: assets/js/cf-admin.js:755
+msgid "Amount"
+msgstr ""
+
+#: assets/js/cf-admin.js:321
+msgid "Visual Weekly Schedule Calendar"
+msgstr ""
+
+#: assets/js/cf-admin.js:321
+msgid "Appointments Management"
+msgstr ""
+
+#: assets/js/cf-admin.js:322
+msgid "Inspect specialist timelines, create walk-in bookings, or update appointment status."
+msgstr ""
+
+#: assets/js/cf-admin.js:329
+msgid "Weekly Specialist Timeline"
+msgstr ""
+
+#: assets/js/cf-admin.js:362
+msgid "Schedule Walk-In / Manual Appointment"
+msgstr ""
+
+#: assets/js/cf-admin.js:374
+#: assets/js/cf-public.js:590
+msgid "Any Available Specialist"
+msgstr ""
+
+#: assets/js/cf-admin.js:383
+#: assets/js/cf-admin.js:609
+msgid "Start Time"
+msgstr ""
+
+#: assets/js/cf-admin.js:387
+msgid "Client Full Name *"
+msgstr ""
+
+#: assets/js/cf-admin.js:388
+msgid "Jordan Vance"
+msgstr ""
+
+#: assets/js/cf-admin.js:391
+msgid "Client Email *"
+msgstr ""
+
+#: assets/js/cf-admin.js:392
+msgid "jordan@example.com"
+msgstr ""
+
+#: assets/js/cf-admin.js:395
+msgid "+ Create Booking"
+msgstr ""
+
+#: assets/js/cf-admin.js:405
+#: assets/js/cf-admin.js:738
+msgid "Code"
+msgstr ""
+
+#: assets/js/cf-admin.js:408
+#: assets/js/cf-public.js:1009
+msgid "Service & Specialist"
+msgstr ""
+
+#: assets/js/cf-admin.js:409
+msgid "Total / Paid"
+msgstr ""
+
+#: assets/js/cf-admin.js:410
+#: assets/js/cf-admin.js:648
+msgid "Payment"
+msgstr ""
+
+#: assets/js/cf-admin.js:412
+#: assets/js/cf-admin.js:626
+msgid "Actions"
+msgstr ""
+
+#: assets/js/cf-admin.js:427
+#: assets/js/cf-public.js:1972
+msgid "Awaiting payment"
+msgstr ""
+
+#: assets/js/cf-admin.js:428
+#: assets/js/cf-public.js:1972
+msgid "Confirmed"
+msgstr ""
+
+#: assets/js/cf-admin.js:429
+#: assets/js/cf-public.js:1100
+#: assets/js/cf-public.js:1972
+msgid "Completed"
+msgstr ""
+
+#: assets/js/cf-admin.js:430
+#: assets/js/cf-public.js:2253
+msgid "No-Show"
+msgstr ""
+
+#: assets/js/cf-admin.js:433
+msgid "Record the remaining balance as paid on site"
+msgstr ""
+
+#: assets/js/cf-admin.js:433
+msgid "Mark Balance Paid"
+msgstr ""
+
+#: assets/js/cf-admin.js:450
+msgid "Services, Buffers, Deposits & Add-On Extras"
+msgstr ""
+
+#: assets/js/cf-admin.js:451
+msgid "Configure service durations, prep buffers, partial deposit rules, and optional add-ons."
+msgstr ""
+
+#: assets/js/cf-admin.js:456
+msgid "Create New Bookable Service"
+msgstr ""
+
+#: assets/js/cf-admin.js:458
+msgid "Service Title *"
+msgstr ""
+
+#: assets/js/cf-admin.js:458
+msgid "Executive Strategy Consultation"
+msgstr ""
+
+#: assets/js/cf-admin.js:460
+msgid "Category"
+msgstr ""
+
+#: assets/js/cf-admin.js:469
+#: assets/js/cf-admin.js:492
+msgid "Deposit Rule"
+msgstr ""
+
+#: assets/js/cf-admin.js:473
+msgid "Fixed Deposit Amount"
+msgstr ""
+
+#: assets/js/cf-admin.js:476
+msgid "Deposit Value"
+msgstr ""
+
+#: assets/js/cf-admin.js:477
+msgid "Max Group Capacity"
+msgstr ""
+
+#: assets/js/cf-admin.js:479
+msgid "Service Description"
+msgstr ""
+
+#: assets/js/cf-admin.js:479
+msgid "Describe deliverables and session format..."
+msgstr ""
+
+#: assets/js/cf-admin.js:480
+msgid "+ Publish Service"
+msgstr ""
+
+#: assets/js/cf-admin.js:488
+#: assets/js/cf-admin.js:559
+#: assets/js/cf-admin.js:755
+msgid "ID"
+msgstr ""
+
+#: assets/js/cf-admin.js:489
+msgid "Service Name"
+msgstr ""
+
+#: assets/js/cf-admin.js:490
+msgid "Duration & Buffer"
+msgstr ""
+
+#: assets/js/cf-admin.js:491
+msgid "Price"
+msgstr ""
+
+#: assets/js/cf-admin.js:493
+msgid "Capacity"
+msgstr ""
+
+#: assets/js/cf-admin.js:494
+#: assets/js/cf-admin.js:565
+msgid "Action"
+msgstr ""
+
+#: assets/js/cf-admin.js:504
+msgid "Full Payment"
+msgstr ""
+
+#: assets/js/cf-admin.js:506
+#: assets/js/cf-admin.js:641
+msgid "Delete"
+msgstr ""
+
+#: assets/js/cf-admin.js:517
+msgid "Attach to Service"
+msgstr ""
+
+#: assets/js/cf-admin.js:522
+msgid "Extra Title"
+msgstr ""
+
+#: assets/js/cf-admin.js:522
+msgid "Priority Action Roadmap (+15m)"
+msgstr ""
+
+#: assets/js/cf-admin.js:523
+msgid "Extra Price"
+msgstr ""
+
+#: assets/js/cf-admin.js:526
+msgid "+ Add Service Extra"
+msgstr ""
+
+#: assets/js/cf-admin.js:537
+msgid "Specialists, Staff Roster & Shift Schedules"
+msgstr ""
+
+#: assets/js/cf-admin.js:538
+msgid "Manage practitioner profiles, working shift hours, break windows, and front-end portal access."
+msgstr ""
+
+#: assets/js/cf-admin.js:542
+msgid "Add New Specialist / Staff Member"
+msgstr ""
+
+#: assets/js/cf-admin.js:544
+msgid "Dr. Liam"
+msgstr ""
+
+#: assets/js/cf-admin.js:545
+msgid "Last Name *"
+msgstr ""
+
+#: assets/js/cf-admin.js:545
+msgid "Chen"
+msgstr ""
+
+#: assets/js/cf-admin.js:546
+msgid "liam@laraibshahzad.com"
+msgstr ""
+
+#: assets/js/cf-admin.js:547
+msgid "Principal Specialist"
+msgstr ""
+
+#: assets/js/cf-admin.js:551
+msgid "+ Save Staff Member"
+msgstr ""
+
+#: assets/js/cf-admin.js:560
+msgid "Specialist & Role"
+msgstr ""
+
+#: assets/js/cf-admin.js:562
+msgid "Weekly Working Hours"
+msgstr ""
+
+#: assets/js/cf-admin.js:563
+#: assets/js/cf-public.js:2214
+msgid "Staff Portal"
+msgstr ""
+
+#: assets/js/cf-admin.js:576
+msgid "Copy private link"
+msgstr ""
+
+#: assets/js/cf-admin.js:576
+msgid "Set the Staff Portal page URL in Settings"
+msgstr ""
+
+#: assets/js/cf-admin.js:578
+msgid "Edit schedule"
+msgstr ""
+
+#: assets/js/cf-admin.js:587
+msgid "Company holidays & closures"
+msgstr ""
+
+#: assets/js/cf-admin.js:588
+msgid "Nobody can be booked on these days. Use \"Repeat every year\" for fixed public holidays."
+msgstr ""
+
+#: assets/js/cf-admin.js:600
+msgid "Events, Seminars & Multi-Seat Workshops"
+msgstr ""
+
+#: assets/js/cf-admin.js:601
+msgid "Manage ticketed group workshops, live seat capacity counters, and event schedules."
+msgstr ""
+
+#: assets/js/cf-admin.js:605
+msgid "Publish New Workshop / Event"
+msgstr ""
+
+#: assets/js/cf-admin.js:607
+msgid "Event Title *"
+msgstr ""
+
+#: assets/js/cf-admin.js:607
+msgid "Executive Systems Masterclass"
+msgstr ""
+
+#: assets/js/cf-admin.js:608
+msgid "Event Date"
+msgstr ""
+
+#: assets/js/cf-admin.js:610
+msgid "End Time"
+msgstr ""
+
+#: assets/js/cf-admin.js:611
+#: assets/js/cf-admin.js:623
+msgid "Ticket Price"
+msgstr ""
+
+#: assets/js/cf-admin.js:612
+msgid "Max Seat Capacity"
+msgstr ""
+
+#: assets/js/cf-admin.js:614
+msgid "+ Publish Event"
+msgstr ""
+
+#: assets/js/cf-admin.js:621
+msgid "Event Title"
+msgstr ""
+
+#: assets/js/cf-admin.js:624
+msgid "Seats Reserved"
+msgstr ""
+
+#: assets/js/cf-admin.js:646
+msgid "No attendees yet."
+msgstr ""
+
+#: assets/js/cf-admin.js:648
+msgid "Ticket"
+msgstr ""
+
+#: assets/js/cf-admin.js:648
+msgid "Attendee"
+msgstr ""
+
+#: assets/js/cf-admin.js:648
+msgid "Seats"
+msgstr ""
+
+#: assets/js/cf-admin.js:679
+msgid "Client contact profiles, timezone preferences, lifetime spend, and attendance history."
+msgstr ""
+
+#: assets/js/cf-admin.js:686
+msgid "Client Name"
+msgstr ""
+
+#: assets/js/cf-admin.js:687
+msgid "Email & Phone"
+msgstr ""
+
+#: assets/js/cf-admin.js:688
+msgid "Timezone"
+msgstr ""
+
+#: assets/js/cf-admin.js:689
+msgid "Total Bookings"
+msgstr ""
+
+#: assets/js/cf-admin.js:690
+msgid "Lifetime Value"
+msgstr ""
+
+#: assets/js/cf-admin.js:691
+msgid "No-Shows"
+msgstr ""
+
+#: assets/js/cf-admin.js:718
+msgid "Promotional Coupons & Financial Ledger"
+msgstr ""
+
+#: assets/js/cf-admin.js:719
+msgid "Manage discount promo codes and audit Stripe, PayPal, and On-Site transactions."
+msgstr ""
+
+#: assets/js/cf-admin.js:723
+msgid "Create Discount Coupon Code"
+msgstr ""
+
+#: assets/js/cf-admin.js:725
+msgid "Coupon Code"
+msgstr ""
+
+#: assets/js/cf-admin.js:725
+msgid "SUMMER25"
+msgstr ""
+
+#: assets/js/cf-admin.js:727
+msgid "Discount Type"
+msgstr ""
+
+#: assets/js/cf-admin.js:730
+msgid "Fixed Amount"
+msgstr ""
+
+#: assets/js/cf-admin.js:733
+msgid "Discount Value"
+msgstr ""
+
+#: assets/js/cf-admin.js:734
+msgid "Max Uses"
+msgstr ""
+
+#: assets/js/cf-admin.js:736
+msgid "+ Save Coupon"
+msgstr ""
+
+#: assets/js/cf-admin.js:738
+msgid "Discount"
+msgstr ""
+
+#: assets/js/cf-admin.js:738
+msgid "Redemptions"
+msgstr ""
+
+#: assets/js/cf-admin.js:753
+msgid "Stripe, PayPal & On-Site Transactions Ledger"
+msgstr ""
+
+#: assets/js/cf-admin.js:755
+msgid "Transaction ID"
+msgstr ""
+
+#: assets/js/cf-admin.js:755
+msgid "Refunded"
+msgstr ""
+
+#: assets/js/cf-admin.js:770
+msgid "Refund"
+msgstr ""
+
+#: assets/js/cf-admin.js:781
+msgid "Name"
+msgstr ""
+
+#: assets/js/cf-admin.js:781
+msgid "Desired Date"
+msgstr ""
+
+#: assets/js/cf-admin.js:787
+msgid "Event #"
+msgstr ""
+
+#: assets/js/cf-admin.js:808
+msgid "Active"
+msgstr ""
+
+#: assets/js/cf-admin.js:808
+msgid "Enabled, keys missing"
+msgstr ""
+
+#: assets/js/cf-admin.js:809
+msgid "Off"
+msgstr ""
+
+#: assets/js/cf-admin.js:814
+msgid "Settings & Payment Gateways"
+msgstr ""
+
+#: assets/js/cf-admin.js:815
+msgid "Customers pay you directly through your own Stripe and PayPal accounts, with no extra platform fees."
+msgstr ""
+
+#: assets/js/cf-admin.js:820
+msgid "Business & Brand"
+msgstr ""
+
+#: assets/js/cf-admin.js:822
+msgid "Business Name"
+msgstr ""
+
+#: assets/js/cf-admin.js:823
+msgid "Notification Email"
+msgstr ""
+
+#: assets/js/cf-admin.js:825
+msgid "Currency Symbol"
+msgstr ""
+
+#: assets/js/cf-admin.js:826
+msgid "Brand Accent Color"
+msgstr ""
+
+#: assets/js/cf-admin.js:827
+msgid "https://..."
+msgstr ""
+
+#: assets/js/cf-admin.js:832
+msgid "Booking Rules & Pages"
+msgstr ""
+
+#: assets/js/cf-admin.js:834
+msgid "Hold unpaid online bookings for (minutes, 30 to 1380)"
+msgstr ""
+
+#: assets/js/cf-admin.js:835
+msgid "Customers can cancel or reschedule up to (hours before)"
+msgstr ""
+
+#: assets/js/cf-admin.js:836
+msgid "Minimum notice for new bookings (minutes)"
+msgstr ""
+
+#: assets/js/cf-admin.js:837
+msgid "Customers can book up to (days ahead)"
+msgstr ""
+
+#: assets/js/cf-admin.js:838
+msgid "Anti-spam: bookings per visitor per hour (0 = off)"
+msgstr ""
+
+#: assets/js/cf-admin.js:839
+msgid "https://your-site.com/manage-booking/"
+msgstr ""
+
+#: assets/js/cf-admin.js:840
+msgid "https://your-site.com/staff/"
+msgstr ""
+
+#: assets/js/cf-admin.js:842
+msgid "Email me when a booking is made or a payment needs review"
+msgstr ""
+
+#: assets/js/cf-admin.js:848
+msgid "Accept card payments with Stripe"
+msgstr ""
+
+#: assets/js/cf-admin.js:856
+#: assets/js/cf-admin.js:883
+msgid "Webhook setup:"
+msgstr ""
+
+#: assets/js/cf-admin.js:858
+msgid "checkout.session.completed"
+msgstr ""
+
+#: assets/js/cf-admin.js:858
+msgid "checkout.session.async_payment_succeeded"
+msgstr ""
+
+#: assets/js/cf-admin.js:859
+msgid "checkout.session.async_payment_failed"
+msgstr ""
+
+#: assets/js/cf-admin.js:859
+msgid "checkout.session.expired"
+msgstr ""
+
+#: assets/js/cf-admin.js:859
+#: assets/js/cf-admin.js:885
+msgid "and"
+msgstr ""
+
+#: assets/js/cf-admin.js:859
+msgid "charge.refunded"
+msgstr ""
+
+#: assets/js/cf-admin.js:862
+msgid "Test Stripe Connection"
+msgstr ""
+
+#: assets/js/cf-admin.js:868
+msgid "Accept PayPal payments"
+msgstr ""
+
+#: assets/js/cf-admin.js:872
+msgid "Environment"
+msgstr ""
+
+#: assets/js/cf-admin.js:875
+msgid "Live"
+msgstr ""
+
+#: assets/js/cf-admin.js:878
+msgid "Client ID"
+msgstr ""
+
+#: assets/js/cf-admin.js:879
+msgid "Client Secret"
+msgstr ""
+
+#: assets/js/cf-admin.js:880
+msgid "Webhook ID"
+msgstr ""
+
+#: assets/js/cf-admin.js:880
+msgid "e.g. 8PT597110X687430LKGECATA"
+msgstr ""
+
+#: assets/js/cf-admin.js:885
+msgid "CHECKOUT.ORDER.APPROVED"
+msgstr ""
+
+#: assets/js/cf-admin.js:885
+msgid "PAYMENT.CAPTURE.COMPLETED"
+msgstr ""
+
+#: assets/js/cf-admin.js:885
+msgid "PAYMENT.CAPTURE.DENIED"
+msgstr ""
+
+#: assets/js/cf-admin.js:885
+msgid "PAYMENT.CAPTURE.REFUNDED"
+msgstr ""
+
+#: assets/js/cf-admin.js:888
+msgid "Test PayPal Connection"
+msgstr ""
+
+#: assets/js/cf-admin.js:894
+msgid "Let customers book now and pay by bank transfer"
+msgstr ""
+
+#: assets/js/cf-admin.js:897
+msgid "Name shown at checkout"
+msgstr ""
+
+#: assets/js/cf-admin.js:898
+msgid "Bank details (account name, IBAN / account number, bank, branch)"
+msgstr ""
+
+#: assets/js/cf-admin.js:900
+msgid "Bookings are confirmed straight away with payment pending. Mark them paid from Appointments when the money arrives."
+msgstr ""
+
+#: assets/js/cf-admin.js:904
+msgid "Email templates"
+msgstr ""
+
+#: assets/js/cf-admin.js:916
+msgid "Send this email"
+msgstr ""
+
+#: assets/js/cf-admin.js:917
+msgid "Subject"
+msgstr ""
+
+#: assets/js/cf-admin.js:918
+msgid "Message"
+msgstr ""
+
+#: assets/js/cf-admin.js:920
+msgid "Placeholders:"
+msgstr ""
+
+#: assets/js/cf-admin.js:921
+msgid "Restore default text"
+msgstr ""
+
+#: assets/js/cf-admin.js:927
+msgid "Pay at Venue"
+msgstr ""
+
+#: assets/js/cf-admin.js:928
+msgid "Let customers book now and pay in person"
+msgstr ""
+
+#: assets/js/cf-admin.js:930
+msgid "Save All Settings"
+msgstr ""
+
+#: assets/js/cf-admin.js:946
+msgid "Enterprise Booking v2.0"
+msgstr ""
+
+#: assets/js/cf-admin.js:995
+msgid "Enter the client name and email address."
+msgstr ""
+
+#: assets/js/cf-admin.js:1015
+msgid "Cancel this appointment? The customer will be emailed."
+msgstr ""
+
+#: assets/js/cf-admin.js:1022
+msgid "Appointment status updated."
+msgstr ""
+
+#: assets/js/cf-admin.js:1031
+msgid "Balance recorded as paid on site."
+msgstr ""
+
+#: assets/js/cf-admin.js:1051
+msgid "New service published."
+msgstr ""
+
+#: assets/js/cf-admin.js:1057
+msgid "Delete this service?"
+msgstr ""
+
+#: assets/js/cf-admin.js:1058
+msgid "Service removed."
+msgstr ""
+
+#: assets/js/cf-admin.js:1073
+msgid "Service extra added."
+msgstr ""
+
+#: assets/js/cf-admin.js:1090
+msgid "Specialist & shift schedule saved."
+msgstr ""
+
+#: assets/js/cf-admin.js:1096
+msgid "Remove this staff member?"
+msgstr ""
+
+#: assets/js/cf-admin.js:1097
+msgid "Specialist removed."
+msgstr ""
+
+#: assets/js/cf-admin.js:1114
+msgid "Workshop published."
+msgstr ""
+
+#: assets/js/cf-admin.js:1129
+msgid "Coupon code saved."
+msgstr ""
+
+#: assets/js/cf-admin.js:1168
+msgid "Settings saved."
+msgstr ""
+
+#: assets/js/cf-admin.js:1239
+msgid "Staff member saved."
+msgstr ""
+
+#: assets/js/cf-admin.js:1256
+msgid "Days off saved."
+msgstr ""
+
+#: assets/js/cf-admin.js:1261
+msgid "Removed."
+msgstr ""
+
+#: assets/js/cf-admin.js:1310
+msgid "Enter a refund amount greater than zero."
+msgstr ""
+
+#: assets/js/cf-admin.js:1327
+msgid "Copy this private staff portal link:"
+msgstr ""
+
+#: assets/js/cf-admin.js:1341
+msgid "Delete this event? Existing tickets are kept in the payments ledger."
+msgstr ""
+
+#: assets/js/cf-admin.js:1342
+msgid "Event deleted."
+msgstr ""
+
+#: assets/js/cf-public.js:138
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: assets/js/cf-public.js:277
+msgid "How to pay"
+msgstr ""
+
+#: assets/js/cf-public.js:566
+msgid "Previous Month"
+msgstr ""
+
+#: assets/js/cf-public.js:567
+msgid "Next Month"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Mon"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Tue"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Wed"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Thu"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Fri"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Sat"
+msgstr ""
+
+#: assets/js/cf-public.js:571
+msgid "Sun"
+msgstr ""
+
+#: assets/js/cf-public.js:593
+msgid "Select Service & Specialist"
+msgstr ""
+
+#: assets/js/cf-public.js:593
+msgid "Choose a tailored session and your preferred practitioner."
+msgstr ""
+
+#: assets/js/cf-public.js:594
+msgid "Customize Session & Add-Ons"
+msgstr ""
+
+#: assets/js/cf-public.js:594
+msgid "Enhance your session with optional deliverables or bring guests."
+msgstr ""
+
+#: assets/js/cf-public.js:595
+msgid "Select Date & Time Slot"
+msgstr ""
+
+#: assets/js/cf-public.js:595
+msgid "Live availability. Times are shown in the business’s local time."
+msgstr ""
+
+#: assets/js/cf-public.js:596
+msgid "Your Details & Payment"
+msgstr ""
+
+#: assets/js/cf-public.js:596
+msgid "Complete your intake information and choose a payment option."
+msgstr ""
+
+#: assets/js/cf-public.js:598
+msgid "Booking Confirmed"
+msgstr ""
+
+#: assets/js/cf-public.js:599
+msgid "Payment Processing"
+msgstr ""
+
+#: assets/js/cf-public.js:599
+msgid "Redirecting to Secure Checkout"
+msgstr ""
+
+#: assets/js/cf-public.js:599
+msgid "Booking Not Completed"
+msgstr ""
+
+#: assets/js/cf-public.js:600
+msgid "Please wait — do not close this window."
+msgstr ""
+
+#: assets/js/cf-public.js:600
+msgid "Your booking details and next steps are below."
+msgstr ""
+
+#: assets/js/cf-public.js:615
+msgid "All Categories"
+msgstr ""
+
+#: assets/js/cf-public.js:638
+#: assets/js/cf-public.js:1655
+#, js-format
+msgid "%d mins"
+msgstr ""
+
+#: assets/js/cf-public.js:647
+msgid "per session"
+msgstr ""
+
+#: assets/js/cf-public.js:654
+msgid "Your Specialist"
+msgstr ""
+
+#: assets/js/cf-public.js:654
+msgid "Choose Your Specialist"
+msgstr ""
+
+#: assets/js/cf-public.js:661
+msgid "Any Available"
+msgstr ""
+
+#: assets/js/cf-public.js:662
+msgid "Earliest Open Slot"
+msgstr ""
+
+#: assets/js/cf-public.js:707
+msgid "No Optional Add-Ons Required"
+msgstr ""
+
+#: assets/js/cf-public.js:761
+msgid "Every Week"
+msgstr ""
+
+#: assets/js/cf-public.js:762
+msgid "Bi-Weekly"
+msgstr ""
+
+#: assets/js/cf-public.js:763
+msgid "Monthly"
+msgstr ""
+
+#: assets/js/cf-public.js:766
+msgid "2 Sessions"
+msgstr ""
+
+#: assets/js/cf-public.js:767
+msgid "3 Sessions"
+msgstr ""
+
+#: assets/js/cf-public.js:768
+msgid "4 Sessions"
+msgstr ""
+
+#: assets/js/cf-public.js:784
+msgid "Morning"
+msgstr ""
+
+#: assets/js/cf-public.js:785
+msgid "Afternoon"
+msgstr ""
+
+#: assets/js/cf-public.js:786
+msgid "Evening"
+msgstr ""
+
+#: assets/js/cf-public.js:799
+msgid "Join our Priority Smart Waitlist and we will automatically alert you the moment a slot opens up."
+msgstr ""
+
+#: assets/js/cf-public.js:802
+msgid "Your Full Name"
+msgstr ""
+
+#: assets/js/cf-public.js:803
+msgid "Your Email Address"
+msgstr ""
+
+#: assets/js/cf-public.js:804
+msgid "Join Waitlist"
+msgstr ""
+
+#: assets/js/cf-public.js:838
+msgid "Alex"
+msgstr ""
+
+#: assets/js/cf-public.js:842
+msgid "Morgan"
+msgstr ""
+
+#: assets/js/cf-public.js:845
+msgid "Email Address *"
+msgstr ""
+
+#: assets/js/cf-public.js:846
+msgid "alex@company.com"
+msgstr ""
+
+#: assets/js/cf-public.js:849
+msgid "Phone / WhatsApp Number"
+msgstr ""
+
+#: assets/js/cf-public.js:872
+msgid "Enter coupon code..."
+msgstr ""
+
+#: assets/js/cf-public.js:873
+msgid "Apply"
+msgstr ""
+
+#: assets/js/cf-public.js:879
+msgid "Payment Schedule"
+msgstr ""
+
+#: assets/js/cf-public.js:884
+msgid "Flexible"
+msgstr ""
+
+#: assets/js/cf-public.js:891
+msgid "100% Settled"
+msgstr ""
+
+#: assets/js/cf-public.js:893
+msgid "Complete entire booking payment today"
+msgstr ""
+
+#: assets/js/cf-public.js:900
+msgid "Payment Method"
+msgstr ""
+
+#: assets/js/cf-public.js:901
+msgid "Nothing to pay — your booking is free."
+msgstr ""
+
+#: assets/js/cf-public.js:901
+msgid "Online booking is temporarily unavailable. Please contact us to book."
+msgstr ""
+
+#: assets/js/cf-public.js:926
+#: assets/js/cf-public.js:1588
+msgid "Your payment is being processed. We will email you as soon as it clears."
+msgstr ""
+
+#: assets/js/cf-public.js:928
+msgid "This booking is no longer reserved. Please choose a new time."
+msgstr ""
+
+#: assets/js/cf-public.js:930
+msgid "Payment was cancelled — your booking is not confirmed yet."
+msgstr ""
+
+#: assets/js/cf-public.js:930
+msgid "We could not confirm your payment."
+msgstr ""
+
+#: assets/js/cf-public.js:941
+msgid "Start a New Booking"
+msgstr ""
+
+#: assets/js/cf-public.js:952
+msgid "with"
+msgstr ""
+
+#: assets/js/cf-public.js:966
+#: assets/js/cf-public.js:1753
+#, js-format
+msgid "Pay with %s"
+msgstr ""
+
+#: assets/js/cf-public.js:967
+msgid "Cancel Booking"
+msgstr ""
+
+#: assets/js/cf-public.js:983
+msgid "+ Schedule Another"
+msgstr ""
+
+#: assets/js/cf-public.js:1000
+msgid "Live Scheduling"
+msgstr ""
+
+#: assets/js/cf-public.js:1022
+msgid "Extras & Guests"
+msgstr ""
+
+#: assets/js/cf-public.js:1025
+msgid "Standard Package"
+msgstr ""
+
+#: assets/js/cf-public.js:1035
+msgid "Date & Time Slot"
+msgstr ""
+
+#: assets/js/cf-public.js:1048
+msgid "Checkout & Confirmation"
+msgstr ""
+
+#: assets/js/cf-public.js:1078
+msgid "Deposit Due Now"
+msgstr ""
+
+#: assets/js/cf-public.js:1084
+msgid "By"
+msgstr ""
+
+#: assets/js/cf-public.js:1085
+msgid "SSL Encrypted"
+msgstr ""
+
+#: assets/js/cf-public.js:1094
+msgid "Back"
+msgstr ""
+
+#: assets/js/cf-public.js:1110
+msgid "Instant confirmation • Free rescheduling"
+msgstr ""
+
+#: assets/js/cf-public.js:1114
+msgid "Processing Booking..."
+msgstr ""
+
+#: assets/js/cf-public.js:1411
+msgid "Please enter your first name and email address."
+msgstr ""
+
+#: assets/js/cf-public.js:1427
+msgid "Please choose a payment method."
+msgstr ""
+
+#: assets/js/cf-public.js:1432
+msgid "Please go back and choose a time slot."
+msgstr ""
+
+#: assets/js/cf-public.js:1533
+msgid "Your booking was cancelled and the time slot released."
+msgstr ""
+
+#: assets/js/cf-public.js:1589
+msgid "Payment was cancelled — your booking is not confirmed yet. You can try again below."
+msgstr ""
+
+#: assets/js/cf-public.js:1590
+msgid "We could not confirm your payment. No booking was confirmed — you can try again below."
+msgstr ""
+
+#: assets/js/cf-public.js:1591
+msgid "Your reservation hold expired before payment was completed. Please choose a new time."
+msgstr ""
+
+#: assets/js/cf-public.js:1597
+msgid "Checking your payment…"
+msgstr ""
+
+#: assets/js/cf-public.js:1631
+#, js-format
+msgid "All Services (%d)"
+msgstr ""
+
+#: assets/js/cf-public.js:1639
+msgid "Search services or treatments..."
+msgstr ""
+
+#: assets/js/cf-public.js:1639
+msgid "Search services"
+msgstr ""
+
+#: assets/js/cf-public.js:1656
+msgid "Deposit Option"
+msgstr ""
+
+#: assets/js/cf-public.js:1660
+msgid "Assigned Specialists"
+msgstr ""
+
+#: assets/js/cf-public.js:1665
+msgid "Schedule"
+msgstr ""
+
+#: assets/js/cf-public.js:1754
+msgid "Release Seats"
+msgstr ""
+
+#: assets/js/cf-public.js:1759
+msgid "No upcoming events right now — please check back soon."
+msgstr ""
+
+#: assets/js/cf-public.js:1797
+msgid "Tickets"
+msgstr ""
+
+#: assets/js/cf-public.js:1804
+msgid "Attendee full name *"
+msgstr ""
+
+#: assets/js/cf-public.js:1805
+msgid "Email address *"
+msgstr ""
+
+#: assets/js/cf-public.js:1806
+msgid "Phone (optional)"
+msgstr ""
+
+#: assets/js/cf-public.js:1807
+msgid "Online booking is temporarily unavailable."
+msgstr ""
+
+#: assets/js/cf-public.js:1811
+msgid "Reserve"
+msgstr ""
+
+#: assets/js/cf-public.js:1811
+msgid "Reserve Free Seat"
+msgstr ""
+
+#: assets/js/cf-public.js:1817
+msgid "Sold Out"
+msgstr ""
+
+#: assets/js/cf-public.js:1817
+msgid "Reserve a Seat"
+msgstr ""
+
+#: assets/js/cf-public.js:1877
+#, js-format
+msgid "Taking you to %s to complete your payment…"
+msgstr ""
+
+#: assets/js/cf-public.js:1882
+msgid "Your seat is reserved! A confirmation email is on its way."
+msgstr ""
+
+#: assets/js/cf-public.js:1923
+msgid "Your reservation was released."
+msgstr ""
+
+#: assets/js/cf-public.js:1938
+msgid "Payment received — your seat is confirmed! A confirmation email is on its way."
+msgstr ""
+
+#: assets/js/cf-public.js:1939
+msgid "Your payment is being processed. We will email your ticket once it clears."
+msgstr ""
+
+#: assets/js/cf-public.js:1940
+msgid "Payment was cancelled — your seat is held for a short time. You can pay below or release it."
+msgstr ""
+
+#: assets/js/cf-public.js:1941
+msgid "We could not confirm your payment. You can try again below."
+msgstr ""
+
+#: assets/js/cf-public.js:1942
+msgid "Your seat hold expired before payment was completed. Please book again."
+msgstr ""
+
+#: assets/js/cf-public.js:1972
+msgid "Cancelled"
+msgstr ""
+
+#: assets/js/cf-public.js:2035
+msgid "Reschedule"
+msgstr ""
+
+#: assets/js/cf-public.js:2036
+msgid "Cancel"
+msgstr ""
+
+#: assets/js/cf-public.js:2041
+msgid "New date"
+msgstr ""
+
+#: assets/js/cf-public.js:2044
+msgid "Loading available times…"
+msgstr ""
+
+#: assets/js/cf-public.js:2048
+msgid "No open times on this date — try another day."
+msgstr ""
+
+#: assets/js/cf-public.js:2050
+msgid "Confirm New Time"
+msgstr ""
+
+#: assets/js/cf-public.js:2063
+msgid "Manage Your Booking"
+msgstr ""
+
+#: assets/js/cf-public.js:2067
+msgid "Email address"
+msgstr ""
+
+#: assets/js/cf-public.js:2068
+msgid "Booking code (e.g. CF-1A2B3C)"
+msgstr ""
+
+#: assets/js/cf-public.js:2086
+msgid "Please enter both your email address and booking code."
+msgstr ""
+
+#: assets/js/cf-public.js:2105
+msgid "Cancel this booking? This cannot be undone."
+msgstr ""
+
+#: assets/js/cf-public.js:2112
+msgid "Your booking has been cancelled."
+msgstr ""
+
+#: assets/js/cf-public.js:2160
+msgid "Your booking was rescheduled."
+msgstr ""
+
+#: assets/js/cf-public.js:2215
+msgid "Please log in to view your schedule."
+msgstr ""
+
+#: assets/js/cf-public.js:2216
+msgid "Use the personal portal link your administrator sent you, or log in with your WordPress account."
+msgstr ""
+
+#: assets/js/cf-public.js:2236
+msgid "No upcoming appointments."
+msgstr ""
+
+#: assets/js/cf-public.js:2248
+msgid "Client:"
+msgstr ""
+
+#: assets/js/cf-public.js:2254
+msgid "Undo"
+msgstr ""
+
+#: assets/js/cf-public.js:2310
+msgid "Book an appointment"
+msgstr ""

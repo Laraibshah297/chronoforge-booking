@@ -25,6 +25,8 @@ for f in assets/js/*.js; do node --check "$f"; done
 | Payments (API) | `api/payments.spec.js` | Stripe full payment and PayPal deposit end to end; forged return links, swapped sessions and changed amounts are rejected; cancel then retry with the other gateway; gateway outage releases the slot; no open redirects; Stripe webhook signature, stale-event and replay checks; PayPal webhook verification; hold expiry, late payment and late webhook; partial and full refunds through both gateways; refunds need admin. |
 | Booking engine (API) | `api/bookings.spec.js` | Admin/staff endpoints need auth; secrets never reach the browser; validation; prices worked out on the server (extras, guests, coupons, 100% coupons); two people booking the same last slot at once → exactly one succeeds; recurring series; customer portal lookup, reschedule, cancel, notice window; staff see only their own appointments; event seats are atomic and sell out correctly; event tickets paid with Stripe; waitlist. |
 | Browser | `ui/*.spec.js` | A real Chromium browser drives the booking wizard (Stripe, PayPal cancel → card, pay at venue, cancel hold, validation), the events page, the customer portal (lookup, reschedule, cancel, email link), the staff portal (private link, no link, forged link) and every admin tab, including settings, Test Connection, refunds and walk-in validation. Every browser test also fails on any JavaScript error. |
+| Launch features (API) | `api/launch.spec.js` | Demo data is opt-in; Booking Manager role can run bookings but not settings; bank transfer (offered only when set up, confirms with instructions, HTML email with `.ics`, mark paid); booking window and minimum notice; company holidays and staff time off; per-day schedules and service assignment; rate limits (admins exempt); editing and switching off email templates. |
+| Admin setup and widgets (browser) | `ui/admin.spec.js`, `ui/widgets.spec.js` | Staff schedule editor, time off and company holidays; bank transfer and email template panels; Book Now popup locked to its service and carrying its colour; Team cards booking with that person; catalog columns and search toggle. `widgets.spec.js` creates and deletes its own page. |
 | Static demo | `demo/demo.spec.js` | The Vercel demo page (`index.html` + `cf-demo-mock.js`) still works: booking, portal lookup and all admin tabs. Needs no WordPress. |
 
 ### 2.2 About the payment gateways in tests
@@ -61,7 +63,11 @@ Requirements: Node 18+, PHP 8, MySQL/MariaDB, WP-CLI, and a **throwaway** WordPr
 Optional environment variables: `CF_BASE_URL`, `CF_ADMIN_USER` (default `admin`), `CF_WP_CLI` (path to `wp`), `CF_FAKE_GATEWAY_ORIGIN`.
 
 ### 2.4 Last result
-65 tests (46 API, 16 browser, 3 demo) passed twice in a row on WordPress 6.8, PHP 8 and MariaDB, using the plain `?page_id=` / `?rest_route=` permalink setting.
+83 tests (59 API, 21 browser, 3 demo) passed on WordPress 6.6, PHP 8 and MariaDB, using the plain `?page_id=` / `?rest_route=` permalink setting.
+
+The Elementor widgets were checked against a stand-in for Elementor's PHP classes (all seven register their controls and render), not against Elementor itself. Before release, drag each widget onto a page in a real Elementor install and try the Style tab.
+
+`global-setup.js` loads the demo data through `POST /admin/demo` (a 409 answer means it is already there) and sets `rate_limit_per_hour` to 0 so the suite is not throttled.
 
 ---
 

@@ -4,6 +4,10 @@ ChronoForge Booking connects to **Stripe**, **PayPal**, **Elementor**, **Google/
 
 ---
 
+## 0. Payment methods
+
+Stripe, PayPal, bank transfer and pay at venue are gateway classes in `includes/gateways/`, registered through `CF_Gateways`. Other gateways can be added with the `chronoforge_payment_gateways` filter: see [EXTENDING.md](./EXTENDING.md). Offline methods (bank transfer, pay at venue) confirm the booking straight away and leave the payment pending until staff click **Mark paid**.
+
 ## 1. How online payment works (Stripe and PayPal)
 
 Both gateways follow the same flow, the same way Amelia does it: the customer is sent to the gateway's own hosted payment page, so card details never touch your WordPress site.
@@ -55,12 +59,12 @@ The automated suite in `tests/e2e` (see [TESTING_AND_DEBUGGING.md](./TESTING_AND
 
 ## 4. Native Elementor Page Builder Integration (`includes/class-cf-elementor.php`)
 
-- **Compatiblity:** Works with **Elementor Free** (and Elementor Pro).
-- **3 Native Widgets Registered:**
-  1. `ChronoForge Booking Wizard` (`chronoforge_booking_wizard`)
-  2. `ChronoForge Service Catalog` (`chronoforge_service_catalog`)
-  3. `ChronoForge Events Calendar` (`chronoforge_events_calendar`)
-- **Live Canvas Styling:** Exposes Elementor color pickers, border-radius sliders, layout toggles, and pre-selected category/service/staff dropdowns that update the live Elementor preview immediately.
+- **Compatibility:** free Elementor and Elementor Pro. Widgets declare their script and style, mount live in the editor, and work inside Elementor popups.
+- **Seven widgets** (category *ChronoForge Booking*), all extending `CF_Elementor_Widget_Base` in `includes/widgets/`:
+  Booking Form (`chronoforge_booking_wizard`), Service Catalog (`chronoforge_service_catalog`), Events & Classes (`chronoforge_events_calendar`), Book Now Button (`chronoforge_book_button`), Team Members (`chronoforge_team`), Customer Panel (`chronoforge_customer_portal`), Employee Panel (`chronoforge_staff_portal`). Widget names of the first three are unchanged, so pages built with earlier versions keep working.
+- **Content controls:** services, categories, staff, locations are dropdowns read from the database.
+- **Style controls:** colours, body and heading typography, corner radius, padding, card border and shadow, button typography/colours/hover/padding/radius, responsive columns. They write CSS custom properties (`--cf-accent-brand`, `--cf-radius`, …) on the widget, so one control restyles every part of it.
+- Each widget is a thin wrapper around a shortcode, so the same output is available without Elementor (see [SETUP.md §5](../SETUP.md)).
 
 ---
 
