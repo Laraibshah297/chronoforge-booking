@@ -2,10 +2,9 @@
 /**
  * ChronoForge Native Elementor Integration Loader
  *
- * Registers the "ChronoForge Booking" Elementor category and 3 native Elementor widgets:
- * 1. ChronoForge Booking Wizard
- * 2. ChronoForge Service Catalog
- * 3. ChronoForge Events Calendar
+ * Registers the "ChronoForge Booking" Elementor category and its widgets:
+ * Booking Form, Service Catalog, Events & Classes, Book Now Button (popup),
+ * Team Members, Customer Panel and Employee Panel.
  *
  * @package ChronoForge_Booking
  */
@@ -33,7 +32,7 @@ class CF_Elementor {
 		$elements_manager->add_category(
 			'chronoforge-booking',
 			array(
-				'title' => 'ChronoForge Booking',
+				'title' => __( 'ChronoForge Booking', 'chronoforge-booking' ),
 				'icon'  => 'eicon-calendar',
 			)
 		);
@@ -49,12 +48,20 @@ class CF_Elementor {
 			return;
 		}
 
-		require_once CHRONOFORGE_PATH . 'includes/widgets/class-cf-elementor-booking-widget.php';
-		require_once CHRONOFORGE_PATH . 'includes/widgets/class-cf-elementor-catalog-widget.php';
-		require_once CHRONOFORGE_PATH . 'includes/widgets/class-cf-elementor-events-widget.php';
-
-		$widgets_manager->register( new CF_Elementor_Booking_Widget() );
-		$widgets_manager->register( new CF_Elementor_Catalog_Widget() );
-		$widgets_manager->register( new CF_Elementor_Events_Widget() );
+		$dir = CHRONOFORGE_PATH . 'includes/widgets/';
+		require_once $dir . 'class-cf-elementor-widget-base.php';
+		$widgets = array(
+			'booking'  => 'CF_Elementor_Booking_Widget',
+			'catalog'  => 'CF_Elementor_Catalog_Widget',
+			'events'   => 'CF_Elementor_Events_Widget',
+			'button'   => 'CF_Elementor_Button_Widget',
+			'team'     => 'CF_Elementor_Team_Widget',
+			'portal'   => 'CF_Elementor_Portal_Widget',
+			'staff'    => 'CF_Elementor_Staff_Widget',
+		);
+		foreach ( $widgets as $file => $class ) {
+			require_once $dir . 'class-cf-elementor-' . $file . '-widget.php';
+			$widgets_manager->register( new $class() );
+		}
 	}
 }

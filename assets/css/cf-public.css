@@ -63,9 +63,10 @@
 	--cf-text-secondary: #475569;
 	--cf-text-muted: #94a3b8;
 	--cf-accent-brand: #4f46e5;
-	--cf-accent-hover: #4338ca;
-	--cf-accent-soft: #eef2ff;
-	--cf-accent-ring: rgba(79, 70, 229, 0.18);
+	/* Derived from the brand colour so one setting (shortcode, Elementor or theme) restyles everything. */
+	--cf-accent-hover: color-mix(in srgb, var(--cf-accent-brand) 86%, #000);
+	--cf-accent-soft: color-mix(in srgb, var(--cf-accent-brand) 9%, #fff);
+	--cf-accent-ring: color-mix(in srgb, var(--cf-accent-brand) 18%, transparent);
 	--cf-success: #10b981;
 	--cf-success-soft: #ecfdf5;
 	--cf-warning: #f59e0b;
@@ -78,7 +79,7 @@
 	--cf-shadow-elevated: 0 4px 6px -1px rgba(15, 23, 42, 0.04), 0 24px 48px -12px rgba(15, 23, 42, 0.09), 0 0 0 1px rgba(15, 23, 42, 0.05);
 	--cf-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
 	--cf-transition: 200ms cubic-bezier(0.22, 1, 0.36, 1);
-	font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	font-family: var(--cf-font, 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
 	color: var(--cf-text-primary);
 	box-sizing: border-box;
 	line-height: 1.5;
@@ -123,7 +124,7 @@
 .cf-amelia-sidebar {
 	background: var(--cf-sidebar-bg);
 	background-image:
-		radial-gradient(circle at 0% 0%, rgba(79, 70, 229, 0.24) 0%, transparent 55%),
+		radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--cf-accent-brand) 24%, transparent) 0%, transparent 55%),
 		radial-gradient(circle at 100% 100%, rgba(16, 185, 129, 0.12) 0%, transparent 50%);
 	color: #f8fafc;
 	padding: 28px 24px;
@@ -158,7 +159,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	box-shadow: 0 4px 14px rgba(79, 70, 229, 0.45);
+	box-shadow: 0 4px 14px color-mix(in srgb, var(--cf-accent-brand) 45%, transparent);
 }
 
 .cf-sidebar-brand-name {
@@ -250,7 +251,7 @@
 	background: var(--cf-accent-brand);
 	border-color: var(--cf-accent-brand);
 	color: #ffffff;
-	box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.28);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--cf-accent-brand) 28%, transparent);
 }
 
 .cf-vstep-item.is-done .cf-vstep-node {
@@ -348,7 +349,7 @@
 	margin-top: 10px;
 	padding: 7px 10px;
 	border-radius: 8px;
-	background: rgba(79, 70, 229, 0.25);
+	background: color-mix(in srgb, var(--cf-accent-brand) 25%, transparent);
 	border: 1px solid rgba(129, 140, 248, 0.35);
 	color: #c7d2fe;
 	font-size: 11.5px;
@@ -881,7 +882,7 @@
 .cf-cal-day:hover:not(.is-disabled):not(.is-empty) {
 	background: var(--cf-accent-soft);
 	color: var(--cf-accent-brand);
-	border-color: rgba(79, 70, 229, 0.25);
+	border-color: color-mix(in srgb, var(--cf-accent-brand) 25%, transparent);
 }
 
 .cf-cal-day.is-today {
@@ -891,7 +892,7 @@
 .cf-cal-day.is-selected {
 	background: var(--cf-accent-brand) !important;
 	color: #ffffff !important;
-	box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+	box-shadow: 0 4px 12px color-mix(in srgb, var(--cf-accent-brand) 35%, transparent);
 	transform: scale(1.04);
 }
 
@@ -995,7 +996,7 @@
 	background: var(--cf-accent-brand);
 	border-color: var(--cf-accent-brand);
 	color: #ffffff;
-	box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);
+	box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--cf-accent-brand) 45%, transparent);
 }
 
 .cf-slot-staff-sub {
@@ -1130,7 +1131,7 @@
 .cf-btn-primary {
 	background: var(--cf-accent-brand);
 	color: #ffffff;
-	box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+	box-shadow: 0 4px 12px color-mix(in srgb, var(--cf-accent-brand) 25%, transparent);
 }
 
 .cf-btn-primary:hover {
@@ -1163,6 +1164,23 @@
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
 	gap: 20px;
+}
+
+/* An explicit column count (shortcode columns="" or Elementor) wins on wide screens. */
+.cf-catalog-mount[style*="--cf-columns"] .cf-catalog-grid {
+	grid-template-columns: repeat(var(--cf-columns), minmax(0, 1fr));
+}
+
+@media (max-width: 1024px) {
+	.cf-catalog-mount[style*="--cf-columns"] .cf-catalog-grid {
+		grid-template-columns: repeat(min(var(--cf-columns), 2), minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 640px) {
+	.cf-catalog-mount[style*="--cf-columns"] .cf-catalog-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .cf-catalog-card {
@@ -1222,7 +1240,7 @@
 	height: 60px;
 	border-radius: 12px;
 	background: var(--cf-accent-soft);
-	border: 1px solid rgba(79, 70, 229, 0.2);
+	border: 1px solid color-mix(in srgb, var(--cf-accent-brand) 20%, transparent);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -1303,4 +1321,170 @@
 	.cf-form-grid {
 		grid-template-columns: 1fr;
 	}
+}
+
+/* Offline payment instructions (bank transfer) and custom gateway logos */
+.cf-root .cf-pay-instructions { max-width: 480px; margin: 0 auto 18px; padding: 14px 16px; text-align: left; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--cf-radius, 12px); font-size: 13.5px; color: #78350f; }
+.cf-root .cf-pay-instructions p { margin: 6px 0 0; line-height: 1.55; }
+.cf-root .cf-gateway-logo { height: 18px; width: auto; vertical-align: middle; }
+
+/* ---------------------------------------------------------------------------
+ * Book Now button and popup
+ * ------------------------------------------------------------------------- */
+.cf-root.cf-book-button-wrap {
+	background: none;
+}
+
+.cf-book-button-wrap .cf-book-now {
+	width: var(--cf-button-width, auto);
+}
+
+body.cf-modal-open {
+	overflow: hidden;
+}
+
+.cf-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 999999;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding: 4vh 16px;
+	overflow-y: auto;
+	background: rgba(15, 23, 42, 0.62);
+	backdrop-filter: blur(3px);
+	animation: cf-modal-in 180ms ease-out;
+}
+
+.cf-modal[hidden] {
+	display: none;
+}
+
+.cf-modal-dialog {
+	position: relative;
+	width: 100%;
+	max-width: 1080px;
+	outline: none;
+}
+
+.cf-modal-close {
+	position: absolute;
+	top: -14px;
+	right: -14px;
+	z-index: 2;
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+	border: 0;
+	background: #ffffff;
+	color: #0f172a;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+	box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+}
+
+.cf-modal-close:focus-visible {
+	outline: 3px solid var(--cf-accent-ring);
+}
+
+@media (max-width: 640px) {
+	.cf-modal {
+		padding: 0;
+	}
+
+	.cf-modal-close {
+		top: 8px;
+		right: 8px;
+	}
+}
+
+@keyframes cf-modal-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------------
+ * Team members
+ * ------------------------------------------------------------------------- */
+.cf-team-grid {
+	display: grid;
+	grid-template-columns: repeat(var(--cf-columns, 3), minmax(0, 1fr));
+	gap: 20px;
+}
+
+@media (max-width: 1024px) {
+	.cf-team-grid {
+		grid-template-columns: repeat(min(var(--cf-columns, 3), 2), minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 640px) {
+	.cf-team-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.cf-team-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 26px 22px;
+	text-align: center;
+	background: var(--cf-bg-surface);
+	border: 1px solid var(--cf-border);
+	border-radius: var(--cf-radius);
+	box-shadow: var(--cf-shadow-card);
+}
+
+.cf-team-photo {
+	width: 88px;
+	height: 88px;
+	border-radius: 50%;
+	object-fit: cover;
+	margin-bottom: 6px;
+}
+
+.cf-team-initials {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: #ffffff;
+	font-size: 28px;
+	font-weight: 700;
+}
+
+.cf-team-name {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 700;
+	color: var(--cf-text-primary);
+}
+
+.cf-team-title {
+	margin: 0;
+	font-size: 13.5px;
+	color: var(--cf-accent-brand);
+	font-weight: 600;
+}
+
+.cf-team-bio {
+	margin: 4px 0 0;
+}
+
+.cf-team-services {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.cf-team-card .cf-book-now {
+	margin-top: auto;
+	position: relative;
+	top: 10px;
+	align-self: stretch;
 }

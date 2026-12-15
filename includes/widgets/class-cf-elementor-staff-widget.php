@@ -1,0 +1,53 @@
+<?php
+/**
+ * Elementor widget: Staff agenda portal.
+ *
+ * @package ChronoForge_Booking
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CF_Elementor_Staff_Widget extends CF_Elementor_Widget_Base {
+
+	public function get_name() {
+		return 'chronoforge_staff_portal';
+	}
+
+	public function get_title() {
+		return __( 'Employee Panel', 'chronoforge-booking' );
+	}
+
+	public function get_icon() {
+		return 'eicon-user-circle-o';
+	}
+
+	public function get_keywords() {
+		return array( 'staff', 'employee', 'agenda', 'check in', 'chronoforge' );
+	}
+
+	protected function register_controls() {
+		$this->start_controls_section(
+			'section_content',
+			array(
+				'label' => __( 'Employee Panel', 'chronoforge-booking' ),
+				'tab'   => \Elementor\Controls_Manager::TAB_CONTENT,
+			)
+		);
+		$this->add_control(
+			'info',
+			array(
+				'type'            => \Elementor\Controls_Manager::RAW_HTML,
+				'raw'             => esc_html__( 'Staff sign in with their private portal link to see their agenda and check customers in.', 'chronoforge-booking' ),
+				'content_classes' => 'elementor-descriptor',
+			)
+		);
+		$this->end_controls_section();
+		$this->register_design_controls();
+	}
+
+	protected function render() {
+		echo CF_Shortcodes::render_staff_portal( array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+}

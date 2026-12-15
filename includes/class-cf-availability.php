@@ -23,9 +23,10 @@ class CF_Availability {
 	 * @param array $extras      Array of selected extra objects or IDs.
 	 * @param int   $persons     Requested number of seats/persons.
 	 * @param int   $exclude_appointment_id Appointment to ignore (used when rescheduling it).
+	 * @param bool  $enforce_rules Apply the minimum notice and booking-window rules (off for back-office bookings).
 	 * @return array
 	 */
-	public static function get_available_slots( $service_id, $date, $employee_id = 0, $extras = array(), $persons = 1, $exclude_appointment_id = 0 ) {
+	public static function get_available_slots( $service_id, $date, $employee_id = 0, $extras = array(), $persons = 1, $exclude_appointment_id = 0, $enforce_rules = true ) {
 		global $wpdb;
 
 		CF_Payments::expire_stale_holds();
@@ -43,9 +44,15 @@ class CF_Availability {
 			);
 		}
 
-		// Do not return slots for past dates
-		$today = current_time( 'Y-m-d' );
-		if ( $date < $today ) {
+		// Do not return slots for past dates, inside the minimum notice, or beyond the booking window.
+		$today    = current_time( 'Y-m-d' );
+		$settings = CF_DB::get_settings();
+		$lead     = $enforce_rules ? absint( $settings['min_lead_minutes'] ?? 30 ) : 0;
+		$earliest = current_time( 'timestamp' ) + $lead * MINUTE_IN_SECONDS; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Site-local wall clock is what slots are compared with.
+		$earliest_date = gmdate( 'Y-m-d', $earliest );
+		$max_days      = max( 1, absint( $settings['max_advance_days'] ?? 90 ) );
+		$last_date     = gmdate( 'Y-m-d', current_time( 'timestamp' ) + $max_days * DAY_IN_SECONDS ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+		if ( $date < $today || ( $enforce_rules && ( $date < $earliest_date || $date > $last_date ) ) || self::is_day_off( 0, $date ) ) {
 			return array(
 				'date'           => $date,
 				'total_duration' => 60,
@@ -140,7 +147,13 @@ class CF_Availability {
 		$t_schedules    = CF_DB::table( 'employee_schedules' );
 		$t_appointments = CF_DB::table( 'appointments' );
 
-		$now_minutes = ( $date === $today ) ? ( (int) current_time( 'G' ) * 60 + (int) current_time( 'i' ) + 30 ) : 0;
+		if ( $date === $earliest_date ) {
+			$now_minutes = (int) gmdate( 'G', $earliest ) * 60 + (int) gmdate( 'i', $earliest );
+		} elseif ( $date === $today ) {
+			$now_minutes = (int) current_time( 'G' ) * 60 + (int) current_time( 'i' ); // Back office: anything later today.
+		} else {
+			$now_minutes = -1;
+		}
 
 		$merged_slots = array();
 
@@ -157,7 +170,7 @@ class CF_Availability {
 				ARRAY_A
 			);
 
-			if ( ! $schedule || empty( $schedule['is_working'] ) ) {
+			if ( ! $schedule || empty( $schedule['is_working'] ) || self::is_day_off( $emp_id, $date ) ) {
 				continue;
 			}
 
@@ -185,7 +198,7 @@ class CF_Availability {
 			);
 
 			for ( $cursor = $shift_start; $cursor + $total_duration <= $shift_end; $cursor += $slot_step ) {
-				if ( $date === $today && $cursor < $now_minutes ) {
+				if ( $now_minutes >= 0 && $cursor < $now_minutes ) {
 					continue;
 				}
 
@@ -262,6 +275,101 @@ class CF_Availability {
 			'total_duration' => $total_duration,
 			'slots'          => array_values( $merged_slots ),
 		);
+	}
+
+	/**
+	 * Number of open slots on every day of a month, for the booking calendar.
+	 *
+	 * @param int    $service_id  Service ID.
+	 * @param string $month       YYYY-MM.
+	 * @param int    $employee_id Employee ID (0 = any).
+	 * @param array  $extras      Selected extras.
+	 * @param int    $persons     Persons.
+	 * @return array {month, days: {YYYY-MM-DD: int}}
+	 */
+	public static function get_month_availability( $service_id, $month, $employee_id = 0, $extras = array(), $persons = 1 ) {
+		$out = array(
+			'month' => $month,
+			'days'  => array(),
+		);
+		if ( ! preg_match( '/^(\d{4})-(\d{2})$/', (string) $month, $m ) || (int) $m[2] < 1 || (int) $m[2] > 12 ) {
+			return $out;
+		}
+		$days_in_month = (int) gmdate( 't', gmmktime( 0, 0, 0, (int) $m[2], 1, (int) $m[1] ) );
+		$today         = current_time( 'Y-m-d' );
+		for ( $d = 1; $d <= $days_in_month; $d++ ) {
+			$date = sprintf( '%s-%02d', $month, $d );
+			if ( $date < $today ) {
+				continue;
+			}
+			$avail = self::get_available_slots( $service_id, $date, $employee_id, $extras, $persons );
+			if ( ! empty( $avail['slots'] ) ) {
+				$out['days'][ $date ] = count( $avail['slots'] );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a date is a day off for an employee (or, with $employee_id = 0, a company holiday).
+	 * Company holidays apply to every employee.
+	 *
+	 * @param int    $employee_id Employee ID (0 = company-wide only).
+	 * @param string $date        YYYY-MM-DD.
+	 * @return bool
+	 */
+	public static function is_day_off( $employee_id, $date ) {
+		global $wpdb;
+		static $cache = array();
+		$key = (int) $employee_id . '|' . $date;
+		if ( isset( $cache[ $key ] ) ) {
+			return $cache[ $key ];
+		}
+		$t   = CF_DB::table( 'days_off' );
+		$md  = substr( $date, 5 );
+		$hit = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$t}
+				WHERE employee_id IN (0, %d)
+				  AND ( ( %s BETWEEN date_from AND date_to )
+				     OR ( repeat_yearly = 1 AND (
+				            ( DATE_FORMAT(date_from, '%%m-%%d') <= DATE_FORMAT(date_to, '%%m-%%d') AND %s BETWEEN DATE_FORMAT(date_from, '%%m-%%d') AND DATE_FORMAT(date_to, '%%m-%%d') )
+				         OR ( DATE_FORMAT(date_from, '%%m-%%d') > DATE_FORMAT(date_to, '%%m-%%d') AND ( %s >= DATE_FORMAT(date_from, '%%m-%%d') OR %s <= DATE_FORMAT(date_to, '%%m-%%d') ) )
+				     ) ) )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				absint( $employee_id ),
+				$date,
+				$md,
+				$md,
+				$md
+			)
+		);
+		$cache[ $key ] = $hit > 0;
+		return $cache[ $key ];
+	}
+
+	/**
+	 * Company-wide closed days in the bookable window, for greying out the public calendar.
+	 *
+	 * @return string[] Dates as YYYY-MM-DD.
+	 */
+	public static function company_days_off_list() {
+		global $wpdb;
+		$t    = CF_DB::table( 'days_off' );
+		$rows = $wpdb->get_results( "SELECT date_from, date_to, repeat_yearly FROM {$t} WHERE employee_id = 0", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+		if ( empty( $rows ) ) {
+			return array();
+		}
+		$settings = CF_DB::get_settings();
+		$days     = min( 730, max( 1, absint( $settings['max_advance_days'] ?? 90 ) ) );
+		$out      = array();
+		$start    = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+		for ( $i = 0; $i <= $days; $i++ ) {
+			$d = gmdate( 'Y-m-d', $start + $i * DAY_IN_SECONDS );
+			if ( self::is_day_off( 0, $d ) ) {
+				$out[] = $d;
+			}
+		}
+		return $out;
 	}
 
 	/**

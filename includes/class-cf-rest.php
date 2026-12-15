@@ -22,16 +22,23 @@ class CF_REST {
 	 * @param string       $route    Route.
 	 * @param string|array $methods  Methods.
 	 * @param callable     $callback Callback.
-	 * @param bool         $admin    Admin only.
+	 * @param bool|string  $admin    true = admin only; a string = public, rate-limited under that bucket.
 	 */
 	private static function route( $route, $methods, $callback, $admin = false ) {
+		if ( true === $admin ) {
+			$permission = array( __CLASS__, 'check_admin_auth' );
+		} elseif ( is_string( $admin ) && '' !== $admin ) {
+			$permission = CF_Security::permission( $admin ); // Public, rate-limited bucket.
+		} else {
+			$permission = '__return_true';
+		}
 		register_rest_route(
 			self::NAMESPACE,
 			$route,
 			array(
 				'methods'             => $methods,
 				'callback'            => array( __CLASS__, $callback ),
-				'permission_callback' => $admin ? array( __CLASS__, 'check_admin_auth' ) : '__return_true',
+				'permission_callback' => $permission,
 			)
 		);
 	}
@@ -43,18 +50,19 @@ class CF_REST {
 		// Public booking flow.
 		self::route( '/catalog', 'GET', 'get_catalog' );
 		self::route( '/slots', 'GET', 'get_slots' );
-		self::route( '/coupons/validate', 'POST', 'validate_coupon' );
-		self::route( '/bookings', 'POST', 'create_booking' );
+		self::route( '/availability/month', 'GET', 'get_month_availability' );
+		self::route( '/coupons/validate', 'POST', 'validate_coupon', 'coupon' );
+		self::route( '/bookings', 'POST', 'create_booking', 'booking' );
 		self::route( '/bookings/status', 'POST', 'booking_status' );
 		self::route( '/payments/retry', 'POST', 'retry_payment' );
 		self::route( '/events', 'GET', 'get_public_events' );
-		self::route( '/events/book', 'POST', 'book_event' );
-		self::route( '/waitlist', 'POST', 'join_waitlist' );
+		self::route( '/events/book', 'POST', 'book_event', 'event' );
+		self::route( '/waitlist', 'POST', 'join_waitlist', 'waitlist' );
 
 		// Portals (authorised inside the callbacks by token / login).
-		self::route( '/portal/customer', 'POST', 'customer_portal_lookup' );
+		self::route( '/portal/customer', 'POST', 'customer_portal_lookup', 'lookup' );
 		self::route( '/portal/customer/action', 'POST', 'customer_portal_action' );
-		self::route( '/portal/staff', 'POST', 'staff_portal_lookup' );
+		self::route( '/portal/staff', 'POST', 'staff_portal_lookup', 'lookup' );
 		self::route( '/portal/staff/status', 'POST', 'staff_portal_update_status' );
 
 		// Gateway webhooks (authenticated by signature).
@@ -86,12 +94,14 @@ class CF_REST {
 		self::route( '/admin/categories', 'POST', 'admin_save_category', true );
 		self::crud_route( '/admin/extras', null, 'admin_save_extra', 'admin_delete_extra' );
 		self::crud_route( '/admin/employees', 'admin_get_employees', 'admin_save_employee', 'admin_delete_employee' );
+		self::crud_route( '/admin/days-off', null, 'admin_save_day_off', 'admin_delete_day_off' );
 		self::crud_route( '/admin/events', 'admin_get_events', 'admin_save_event', 'admin_delete_event' );
 		self::route( '/admin/customers', 'GET', 'admin_get_customers', true );
 		self::crud_route( '/admin/coupons', 'admin_get_coupons', 'admin_save_coupon', 'admin_delete_coupon' );
 		self::route( '/admin/payments', 'GET', 'admin_get_payments_and_waitlist', true );
 		self::route( '/admin/payments/refund', 'POST', 'admin_refund_payment', true );
 		self::route( '/admin/payments/test', 'POST', 'admin_test_gateway', true );
+		self::route( '/admin/demo', 'POST', 'admin_import_demo', true );
 		register_rest_route(
 			self::NAMESPACE,
 			'/admin/settings',
@@ -99,12 +109,12 @@ class CF_REST {
 				array(
 					'methods'             => 'GET',
 					'callback'            => array( __CLASS__, 'admin_get_settings' ),
-					'permission_callback' => array( __CLASS__, 'check_admin_auth' ),
+					'permission_callback' => array( __CLASS__, 'check_settings_auth' ),
 				),
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( __CLASS__, 'admin_save_settings' ),
-					'permission_callback' => array( __CLASS__, 'check_admin_auth' ),
+					'permission_callback' => array( __CLASS__, 'check_settings_auth' ),
 				),
 			)
 		);
@@ -138,7 +148,7 @@ class CF_REST {
 	 * @return string
 	 */
 	public static function admin_capability() {
-		return apply_filters( 'chronoforge_admin_capability', 'manage_options' );
+		return CF_Roles::manage_capability();
 	}
 
 	/**
@@ -147,7 +157,16 @@ class CF_REST {
 	 * @return bool
 	 */
 	public static function check_admin_auth() {
-		return current_user_can( self::admin_capability() );
+		return CF_Roles::can_manage();
+	}
+
+	/**
+	 * Verify permission to read/change settings (payment credentials live there).
+	 *
+	 * @return bool
+	 */
+	public static function check_settings_auth() {
+		return CF_Roles::can_edit_settings();
 	}
 
 	/**
@@ -257,6 +276,10 @@ class CF_REST {
 			'currency_symbol' => $s['currency_symbol'],
 			'timezone'        => wp_timezone_string(),
 			'gateways'        => $gateways,
+			'gateway_details' => CF_Gateways::public_list(),
+			'min_lead_minutes' => absint( $s['min_lead_minutes'] ),
+			'max_advance_days' => max( 1, absint( $s['max_advance_days'] ) ),
+			'days_off'        => CF_Availability::company_days_off_list(),
 			'onsite_enabled'  => in_array( 'onsite', $gateways, true ),
 			'stripe_enabled'  => in_array( 'stripe', $gateways, true ),
 			'paypal_enabled'  => in_array( 'paypal', $gateways, true ),
@@ -304,6 +327,29 @@ class CF_REST {
 	}
 
 	/**
+	 * GET /availability/month — Days of a month that still have open slots.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 */
+	public static function get_month_availability( WP_REST_Request $request ) {
+		$extras_raw = $request->get_param( 'extras' );
+		$extras     = array();
+		if ( is_string( $extras_raw ) && '' !== $extras_raw ) {
+			$decoded = json_decode( $extras_raw, true );
+			$extras  = is_array( $decoded ) ? $decoded : array();
+		}
+		return rest_ensure_response(
+			CF_Availability::get_month_availability(
+				absint( $request->get_param( 'service_id' ) ),
+				sanitize_text_field( (string) $request->get_param( 'month' ) ),
+				absint( $request->get_param( 'employee_id' ) ),
+				$extras,
+				max( 1, absint( $request->get_param( 'persons' ) ) )
+			)
+		);
+	}
+
+	/**
 	 * POST /coupons/validate — Validate promo code
 	 *
 	 * @param WP_REST_Request $request Request object.
@@ -341,7 +387,7 @@ class CF_REST {
 		if ( $ticket ) {
 			return rest_ensure_response( array_merge( array( 'type' => 'event' ), CF_Events::summary( $ticket ) ) );
 		}
-		return new WP_Error( 'cf_not_found', 'Booking not found.', array( 'status' => 404 ) );
+		return new WP_Error( 'cf_not_found', __( 'Booking not found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 	}
 
 	/**
@@ -361,21 +407,21 @@ class CF_REST {
 		$ticket = $appt ? null : CF_Events::get_by_token( $token );
 		$row    = $appt ? $appt : $ticket;
 		if ( ! $row ) {
-			return new WP_Error( 'cf_not_found', 'Booking not found.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_not_found', __( 'Booking not found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 		if ( 'pending' !== $row['status'] ) {
-			return new WP_Error( 'cf_not_pending', 'This booking is no longer awaiting payment.', array( 'status' => 409 ) );
+			return new WP_Error( 'cf_not_pending', __( 'This booking is no longer awaiting payment.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 		}
 
 		$reference = $appt ? $appt['booking_code'] : $ticket['ticket_code'];
 		$payment   = CF_Payments::get_payment_by_reference( $reference );
 		if ( ! $payment || 'pending' !== $payment['status'] ) {
-			return new WP_Error( 'cf_not_pending', 'This booking is no longer awaiting payment.', array( 'status' => 409 ) );
+			return new WP_Error( 'cf_not_pending', __( 'This booking is no longer awaiting payment.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 		}
 
 		if ( $gateway && $gateway !== $payment['gateway'] ) {
-			if ( ! in_array( $gateway, array( 'stripe', 'paypal' ), true ) || ! CF_Payments::is_gateway_ready( $gateway ) ) {
-				return new WP_Error( 'cf_gateway_unavailable', 'The selected payment method is not available.', array( 'status' => 400 ) );
+			if ( ! CF_Gateways::is_online( $gateway ) || ! CF_Gateways::is_ready( $gateway ) ) {
+				return new WP_Error( 'cf_gateway_unavailable', __( 'The selected payment method is not available.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 			}
 			CF_Payments::update_payment( (int) $payment['id'], array( 'gateway' => $gateway, 'gateway_order_id' => '' ) );
 			$table = $appt ? CF_DB::table( 'appointments' ) : CF_DB::table( 'event_bookings' );
@@ -449,10 +495,10 @@ class CF_REST {
 		$desired_date = sanitize_text_field( (string) ( $params['desired_date'] ?? current_time( 'Y-m-d' ) ) );
 
 		if ( '' === $name || ! is_email( $email ) ) {
-			return new WP_Error( 'cf_waitlist_invalid', 'Name and a valid email are required to join the priority waitlist.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_waitlist_invalid', __( 'Name and a valid email are required to join the priority waitlist.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		if ( ! self::is_date( $desired_date ) ) {
-			return new WP_Error( 'cf_waitlist_invalid', 'Please choose a valid date.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_waitlist_invalid', __( 'Please choose a valid date.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$wpdb->insert(
@@ -473,7 +519,7 @@ class CF_REST {
 			array(
 				'success'     => true,
 				'waitlist_id' => (int) $wpdb->insert_id,
-				'message'     => 'You are on the priority waitlist! We will notify you automatically the moment a spot opens.',
+				'message'     => __( 'You are on the priority waitlist! We will notify you automatically the moment a spot opens.', 'chronoforge-booking' ),
 			)
 		);
 	}
@@ -498,11 +544,11 @@ class CF_REST {
 		} elseif ( '' !== $code && '' !== $email ) {
 			$appt = CF_Bookings::get_by_code_and_email( $code, $email );
 		} else {
-			return new WP_Error( 'cf_portal_auth', 'Please enter your email address and booking code.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_portal_auth', __( 'Please enter your email address and booking code.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		if ( ! $appt ) {
-			return new WP_Error( 'cf_no_bookings', 'No matching booking found for those details.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_no_bookings', __( 'No matching booking found for those details.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 
 		$rows = array( $appt );
@@ -541,11 +587,11 @@ class CF_REST {
 				return rest_ensure_response(
 					array(
 						'success' => true,
-						'message' => 'Your ticket reservation has been released.',
+						'message' => __( 'Your ticket reservation has been released.', 'chronoforge-booking' ),
 					)
 				);
 			}
-			return new WP_Error( 'cf_invalid_token', 'Invalid booking manage token.', array( 'status' => 403 ) );
+			return new WP_Error( 'cf_invalid_token', __( 'Invalid booking manage token.', 'chronoforge-booking' ), array( 'status' => 403 ) );
 		}
 
 		// Unpaid holds can always be abandoned.
@@ -555,7 +601,7 @@ class CF_REST {
 
 		if ( ! CF_Bookings::can_modify( $appt ) ) {
 			$hours = absint( CF_DB::get_settings()['min_Cancel_notice_hours'] );
-			return new WP_Error( 'cf_too_late', sprintf( 'Changes must be made at least %d hours before the appointment. Please contact us directly.', $hours ), array( 'status' => 409 ) );
+			return new WP_Error( 'cf_too_late', sprintf( /* translators: %d: hours. */ __( 'Changes must be made at least %d hours before the appointment. Please contact us directly.', 'chronoforge-booking' ), $hours ), array( 'status' => 409 ) );
 		}
 
 		if ( 'cancel' === $action ) {
@@ -566,16 +612,16 @@ class CF_REST {
 			$new_date = sanitize_text_field( (string) ( $params['new_date'] ?? '' ) );
 			$new_time = sanitize_text_field( (string) ( $params['new_time'] ?? '' ) );
 			if ( ! self::is_date( $new_date ) || '' === self::norm_time( $new_time ) ) {
-				return new WP_Error( 'cf_missing_reschedule', 'Please select a new date and time slot.', array( 'status' => 400 ) );
+				return new WP_Error( 'cf_missing_reschedule', __( 'Please select a new date and time slot.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 			}
 			if ( 'pending' === $appt['status'] ) {
-				return new WP_Error( 'cf_unpaid', 'Please complete payment before rescheduling.', array( 'status' => 409 ) );
+				return new WP_Error( 'cf_unpaid', __( 'Please complete payment before rescheduling.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 			}
 			$res = CF_Bookings::reschedule( $appt, $new_date, $new_time );
 			return is_wp_error( $res ) ? $res : rest_ensure_response( $res );
 		}
 
-		return new WP_Error( 'cf_unknown_action', 'Unsupported portal action.', array( 'status' => 400 ) );
+		return new WP_Error( 'cf_unknown_action', __( 'Unsupported portal action.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 	}
 
 	// =========================================================================
@@ -601,7 +647,7 @@ class CF_REST {
 			if ( $emp && hash_equals( (string) $emp['portal_token'], $token ) ) {
 				return $emp;
 			}
-			return new WP_Error( 'cf_staff_auth', 'This staff portal link is invalid or has been revoked.', array( 'status' => 403 ) );
+			return new WP_Error( 'cf_staff_auth', __( 'This staff portal link is invalid or has been revoked.', 'chronoforge-booking' ), array( 'status' => 403 ) );
 		}
 
 		if ( is_user_logged_in() ) {
@@ -621,7 +667,7 @@ class CF_REST {
 			}
 		}
 
-		return new WP_Error( 'cf_staff_auth', 'Please log in or open your personal staff portal link to view your schedule.', array( 'status' => 401 ) );
+		return new WP_Error( 'cf_staff_auth', __( 'Please log in or open your personal staff portal link to view your schedule.', 'chronoforge-booking' ), array( 'status' => 401 ) );
 	}
 
 	/**
@@ -686,13 +732,13 @@ class CF_REST {
 		$appointment_id = absint( $params['appointment_id'] ?? 0 );
 		$status         = sanitize_key( (string) ( $params['status'] ?? '' ) );
 		if ( ! in_array( $status, array( 'confirmed', 'completed', 'no_show' ), true ) ) {
-			return new WP_Error( 'cf_invalid_status', 'Invalid appointment status.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid_status', __( 'Invalid appointment status.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$t_appts = CF_DB::table( 'appointments' );
 		$appt    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t_appts} WHERE id = %d AND employee_id = %d", $appointment_id, (int) $emp['id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! $appt ) {
-			return new WP_Error( 'cf_not_found', 'Appointment not found in your schedule.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_not_found', __( 'Appointment not found in your schedule.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 
 		self::apply_attendance_status( $appt, $status );
@@ -804,7 +850,7 @@ class CF_REST {
 				count( $slots_preview ),
 				! empty( $slot_labels ) ? ' including: ' . implode( ', ', $slot_labels ) . '.' : '. You can join the priority waitlist.'
 			)
-			: 'No services are available for booking right now.';
+			: __( 'No services are available for booking right now.', 'chronoforge-booking' );
 
 		return rest_ensure_response(
 			array(
@@ -885,6 +931,7 @@ class CF_REST {
 				'recent'       => $recent,
 				'top_services' => $top_services,
 				'events'       => $events,
+				'can_import_demo' => CF_Demo::can_import(),
 			)
 		);
 	}
@@ -969,12 +1016,12 @@ class CF_REST {
 		$t_appts = CF_DB::table( 'appointments' );
 		$appt    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t_appts} WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! $appt ) {
-			return new WP_Error( 'cf_not_found', 'Appointment not found.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_not_found', __( 'Appointment not found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 
 		if ( '' !== $status ) {
 			if ( ! in_array( $status, array( 'pending', 'confirmed', 'completed', 'no_show', 'cancelled' ), true ) ) {
-				return new WP_Error( 'cf_invalid_status', 'Invalid status.', array( 'status' => 400 ) );
+				return new WP_Error( 'cf_invalid_status', __( 'Invalid status.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 			}
 			if ( 'cancelled' === $status && 'cancelled' !== $appt['status'] ) {
 				CF_Bookings::cancel( $appt );
@@ -986,7 +1033,8 @@ class CF_REST {
 		}
 
 		if ( 'paid' === $payment_status ) {
-			$balance = round( (float) $appt['total_amount'] - (float) $appt['paid_amount'], 2 );
+			$balance        = round( (float) $appt['total_amount'] - (float) $appt['paid_amount'], 2 );
+			$offline_method = ( CF_Gateways::get( $appt['payment_method'] ) && ! CF_Gateways::is_online( $appt['payment_method'] ) ) ? $appt['payment_method'] : 'onsite';
 			if ( $balance > 0 ) {
 				$wpdb->insert(
 					CF_DB::table( 'payments' ),
@@ -994,8 +1042,8 @@ class CF_REST {
 						'appointment_id' => $id,
 						'customer_id'    => (int) $appt['customer_id'],
 						'reference'      => $appt['booking_code'],
-						'gateway'        => 'onsite',
-						'transaction_id' => 'ONSITE-' . strtoupper( bin2hex( random_bytes( 4 ) ) ),
+						'gateway'        => $offline_method,
+						'transaction_id' => strtoupper( $offline_method ) . '-' . strtoupper( bin2hex( random_bytes( 4 ) ) ),
 						'amount'         => $balance,
 						'currency'       => strtoupper( CF_DB::get_settings()['currency'] ),
 						'payment_type'   => 'balance',
@@ -1050,7 +1098,7 @@ class CF_REST {
 		$t_services = CF_DB::table( 'services' );
 		$name       = sanitize_text_field( (string) ( $params['name'] ?? '' ) );
 		if ( '' === $name ) {
-			return new WP_Error( 'cf_invalid', 'Service name is required.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Service name is required.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$deposit_type = in_array( $params['deposit_type'] ?? 'none', array( 'none', 'percentage', 'fixed' ), true ) ? $params['deposit_type'] : 'none';
@@ -1126,7 +1174,7 @@ class CF_REST {
 		$params = self::params( $request );
 		$name   = sanitize_text_field( (string) ( $params['name'] ?? '' ) );
 		if ( '' === $name ) {
-			return new WP_Error( 'cf_invalid', 'Category name is required.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Category name is required.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		$color = sanitize_hex_color( (string) ( $params['color'] ?? '' ) );
 
@@ -1158,7 +1206,7 @@ class CF_REST {
 		$params = self::params( $request );
 		$name   = sanitize_text_field( (string) ( $params['name'] ?? '' ) );
 		if ( '' === $name || ! absint( $params['service_id'] ?? 0 ) ) {
-			return new WP_Error( 'cf_invalid', 'Extra name and service are required.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Extra name and service are required.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$wpdb->insert(
@@ -1206,10 +1254,20 @@ class CF_REST {
 		foreach ( $employees as &$emp ) {
 			$emp['schedules']   = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t_schedules} WHERE employee_id = %d ORDER BY day_of_week ASC", (int) $emp['id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$emp['portal_link'] = $portal_url ? add_query_arg( 'cf_staff', $emp['portal_token'], $portal_url ) : '';
+			$emp['service_ids'] = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT service_id FROM ' . CF_DB::table( 'employee_services' ) . ' WHERE employee_id = %d', (int) $emp['id'] ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			unset( $emp['portal_token'] );
 		}
 		unset( $emp );
 
-		return rest_ensure_response( array( 'employees' => $employees ) );
+		$services = $wpdb->get_results( 'SELECT id, name FROM ' . CF_DB::table( 'services' ) . " WHERE status = 'active' ORDER BY sort_order ASC, id ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		return rest_ensure_response(
+			array(
+				'employees' => $employees,
+				'services'  => $services,
+				'days_off'  => $wpdb->get_results( 'SELECT * FROM ' . CF_DB::table( 'days_off' ) . ' ORDER BY date_from ASC', ARRAY_A ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			)
+		);
 	}
 
 	/**
@@ -1228,13 +1286,13 @@ class CF_REST {
 		$email       = sanitize_email( (string) ( $params['email'] ?? '' ) );
 
 		if ( '' === $first || ! is_email( $email ) ) {
-			return new WP_Error( 'cf_invalid', 'First name and a valid email are required.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'First name and a valid email are required.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$shift_start = self::norm_time( $params['shift_start'] ?? '' );
 		$shift_end   = self::norm_time( $params['shift_end'] ?? '' );
 		if ( $shift_start && $shift_end && $shift_start >= $shift_end ) {
-			return new WP_Error( 'cf_invalid', 'Shift end must be after shift start.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Shift end must be after shift start.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		$badge = sanitize_hex_color( (string) ( $params['badge_color'] ?? '' ) );
 
@@ -1246,8 +1304,40 @@ class CF_REST {
 			'title'       => sanitize_text_field( (string) ( $params['title'] ?? '' ) ),
 			'bio'         => sanitize_textarea_field( (string) ( $params['bio'] ?? '' ) ),
 			'badge_color' => $badge ? $badge : '#2563eb',
-			'status'      => in_array( $params['status'] ?? 'active', array( 'active', 'inactive' ), true ) ? $params['status'] : 'active',
+			'status'      => in_array( $params['status'] ?? 'active', array( 'active', 'inactive' ), true ) ? ( $params['status'] ?? 'active' ) : 'active',
 		);
+
+		// Validate per-day hours before anything is written.
+		$schedule_rows = array();
+		if ( ! empty( $params['schedules'] ) && is_array( $params['schedules'] ) ) {
+			foreach ( $params['schedules'] as $row ) {
+				$day = absint( $row['day_of_week'] ?? 0 );
+				if ( $day < 1 || $day > 7 ) {
+					continue;
+				}
+				$start = self::norm_time( $row['start_time'] ?? '' );
+				$end   = self::norm_time( $row['end_time'] ?? '' );
+				$work  = ! empty( $row['is_working'] ) ? 1 : 0;
+				if ( $work && ( ! $start || ! $end || $start >= $end ) ) {
+					/* translators: %d: ISO day number (1 = Monday). */
+					return new WP_Error( 'cf_invalid', sprintf( __( 'Working hours for day %d: the end time must be after the start time.', 'chronoforge-booking' ), $day ), array( 'status' => 400 ) );
+				}
+				$b_start = self::norm_time( $row['break_start'] ?? '' );
+				$b_end   = self::norm_time( $row['break_end'] ?? '' );
+				if ( ! $b_start || ! $b_end || $b_start >= $b_end ) {
+					$b_start = null;
+					$b_end   = null;
+				}
+				$schedule_rows[] = array(
+					'day_of_week' => $day,
+					'start_time'  => $start ? $start : '09:00:00',
+					'end_time'    => $end ? $end : '17:00:00',
+					'break_start' => $b_start,
+					'break_end'   => $b_end,
+					'is_working'  => $work,
+				);
+			}
+		}
 
 		if ( $id > 0 ) {
 			$wpdb->update( $t_employees, $data, array( 'id' => $id ) );
@@ -1283,10 +1373,32 @@ class CF_REST {
 			}
 		}
 
-		if ( $shift_start && $shift_end ) {
+		if ( $shift_start && $shift_end && empty( $params['schedules'] ) ) {
 			$wpdb->query(
 				$wpdb->prepare( "UPDATE {$t_schedules} SET start_time = %s, end_time = %s WHERE employee_id = %d AND is_working = 1", $shift_start, $shift_end, $id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			);
+		}
+
+		// Per-day working hours and breaks.
+		foreach ( $schedule_rows as $row ) {
+			$wpdb->replace( $t_schedules, array_merge( array( 'employee_id' => $id ), $row ) );
+		}
+
+		// Services this employee performs.
+		if ( isset( $params['service_ids'] ) && is_array( $params['service_ids'] ) ) {
+			$t_map = CF_DB::table( 'employee_services' );
+			$wpdb->delete( $t_map, array( 'employee_id' => $id ) );
+			foreach ( array_unique( array_map( 'absint', $params['service_ids'] ) ) as $sid ) {
+				if ( $sid > 0 ) {
+					$wpdb->insert(
+						$t_map,
+						array(
+							'employee_id' => $id,
+							'service_id'  => $sid,
+						)
+					);
+				}
+			}
 		}
 
 		return rest_ensure_response(
@@ -1295,6 +1407,49 @@ class CF_REST {
 				'id'      => $id,
 			)
 		);
+	}
+
+	/**
+	 * POST /admin/days-off — Add a company holiday (employee_id 0) or an employee's time off.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 */
+	public static function admin_save_day_off( WP_REST_Request $request ) {
+		global $wpdb;
+		$params = self::params( $request );
+		$from   = sanitize_text_field( (string) ( $params['date_from'] ?? '' ) );
+		$to     = sanitize_text_field( (string) ( $params['date_to'] ?? $from ) );
+		$to     = '' === $to ? $from : $to;
+		if ( ! self::is_date( $from ) || ! self::is_date( $to ) || $to < $from ) {
+			return new WP_Error( 'cf_invalid', __( 'Please choose a valid start and end date.', 'chronoforge-booking' ), array( 'status' => 400 ) );
+		}
+		$wpdb->insert(
+			CF_DB::table( 'days_off' ),
+			array(
+				'employee_id'   => absint( $params['employee_id'] ?? 0 ),
+				'date_from'     => $from,
+				'date_to'       => $to,
+				'note'          => sanitize_text_field( (string) ( $params['note'] ?? '' ) ),
+				'repeat_yearly' => empty( $params['repeat_yearly'] ) ? 0 : 1,
+			)
+		);
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'id'      => (int) $wpdb->insert_id,
+			)
+		);
+	}
+
+	/**
+	 * DELETE /admin/days-off — Remove a day-off entry.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 */
+	public static function admin_delete_day_off( WP_REST_Request $request ) {
+		global $wpdb;
+		$wpdb->delete( CF_DB::table( 'days_off' ), array( 'id' => absint( $request->get_param( 'id' ) ) ) );
+		return rest_ensure_response( array( 'success' => true ) );
 	}
 
 	/**
@@ -1308,6 +1463,9 @@ class CF_REST {
 		$wpdb->delete( CF_DB::table( 'employees' ), array( 'id' => $id ) );
 		$wpdb->delete( CF_DB::table( 'employee_schedules' ), array( 'employee_id' => $id ) );
 		$wpdb->delete( CF_DB::table( 'employee_services' ), array( 'employee_id' => $id ) );
+		if ( $id ) {
+			$wpdb->delete( CF_DB::table( 'days_off' ), array( 'employee_id' => $id ) );
+		}
 		return rest_ensure_response( array( 'success' => true ) );
 	}
 
@@ -1343,7 +1501,7 @@ class CF_REST {
 		$start = self::norm_time( $params['start_time'] ?? '10:00' );
 		$end   = self::norm_time( $params['end_time'] ?? '12:00' );
 		if ( '' === $title || ! self::is_date( $date ) || ! $start || ! $end || $start >= $end ) {
-			return new WP_Error( 'cf_invalid', 'Title, a valid date, and a start time before the end time are required.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Title, a valid date, and a start time before the end time are required.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		$color  = sanitize_hex_color( (string) ( $params['color'] ?? '' ) );
 		$status = sanitize_key( (string) ( $params['status'] ?? 'open' ) );
@@ -1419,12 +1577,12 @@ class CF_REST {
 		$params = self::params( $request );
 		$code   = strtoupper( preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $params['code'] ?? '' ) ) );
 		if ( '' === $code ) {
-			return new WP_Error( 'cf_invalid', 'Coupon code is required (letters, numbers, - and _).', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Coupon code is required (letters, numbers, - and _).', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		$type  = in_array( $params['discount_type'] ?? 'percentage', array( 'percentage', 'fixed' ), true ) ? $params['discount_type'] : 'percentage';
 		$value = max( 0.01, round( (float) ( $params['discount_value'] ?? 10 ), 2 ) );
 		if ( 'percentage' === $type && $value > 100 ) {
-			return new WP_Error( 'cf_invalid', 'Percentage discounts cannot exceed 100%.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid', __( 'Percentage discounts cannot exceed 100%.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		$expires = sanitize_text_field( (string) ( $params['expires_at'] ?? '' ) );
 
@@ -1523,6 +1681,9 @@ class CF_REST {
 	 * @param WP_REST_Request $request Request object.
 	 */
 	public static function admin_test_gateway( WP_REST_Request $request ) {
+		if ( ! CF_Roles::can_edit_settings() ) {
+			return new WP_Error( 'rest_forbidden', __( 'You are not allowed to change payment settings.', 'chronoforge-booking' ), array( 'status' => 403 ) );
+		}
 		$params = self::params( $request );
 		return rest_ensure_response( CF_Payments::test_connection( sanitize_key( (string) ( $params['gateway'] ?? '' ) ) ) );
 	}
@@ -1542,6 +1703,22 @@ class CF_REST {
 	}
 
 	/**
+	 * POST /admin/demo — Load the demo catalog into an empty site.
+	 */
+	public static function admin_import_demo() {
+		if ( ! CF_Demo::can_import() ) {
+			return new WP_Error( 'cf_demo_not_empty', __( 'Demo data can only be loaded into an empty site (no services, staff or bookings yet).', 'chronoforge-booking' ), array( 'status' => 409 ) );
+		}
+		CF_Demo::import();
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'message' => __( 'Demo services, staff, events and coupons were added.', 'chronoforge-booking' ),
+			)
+		);
+	}
+
+	/**
 	 * GET /admin/settings — Configuration with secrets masked, plus webhook URLs and gateway status
 	 */
 	public static function admin_get_settings() {
@@ -1556,11 +1733,14 @@ class CF_REST {
 					'stripe' => rest_url( self::NAMESPACE . '/webhooks/stripe' ),
 					'paypal' => rest_url( self::NAMESPACE . '/webhooks/paypal' ),
 				),
-				'gateways' => array(
-					'stripe' => CF_Payments::is_gateway_ready( 'stripe' ),
-					'paypal' => CF_Payments::is_gateway_ready( 'paypal' ),
-					'onsite' => CF_Payments::is_gateway_ready( 'onsite' ),
+				'gateways' => array_map(
+					static function ( $g ) {
+						return $g->is_ready();
+					},
+					CF_Gateways::all()
 				),
+				'email_templates' => CF_Emails::for_admin(),
+				'placeholders'    => CF_Emails::placeholders(),
 			)
 		);
 	}
@@ -1595,7 +1775,7 @@ class CF_REST {
 				case 'currency':
 					$cur               = strtoupper( preg_replace( '/[^A-Za-z]/', '', (string) $raw ) );
 					if ( 3 !== strlen( $cur ) ) {
-						return new WP_Error( 'cf_invalid_currency', 'Currency must be a 3-letter ISO code such as USD, EUR or GBP.', array( 'status' => 400 ) );
+						return new WP_Error( 'cf_invalid_currency', __( 'Currency must be a 3-letter ISO code such as USD, EUR or GBP.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 					}
 					$sanitized[ $key ] = $cur;
 					break;
@@ -1615,21 +1795,36 @@ class CF_REST {
 				case 'staff_portal_url':
 					$sanitized[ $key ] = esc_url_raw( trim( (string) $raw ) );
 					break;
+				case 'min_lead_minutes':
+					$sanitized[ $key ] = min( 60 * 24 * 30, absint( $raw ) );
+					break;
+				case 'max_advance_days':
+					$sanitized[ $key ] = max( 1, min( 730, absint( $raw ) ) );
+					break;
+				case 'rate_limit_per_hour':
+					$sanitized[ $key ] = min( 1000, absint( $raw ) );
+					break;
+				case 'bank_instructions':
+					$sanitized[ $key ] = sanitize_textarea_field( (string) $raw );
+					break;
+				case 'email_templates':
+					$sanitized[ $key ] = CF_Emails::sanitize_templates( $raw );
+					break;
 				case 'payment_hold_minutes':
 					$sanitized[ $key ] = max( 30, min( 1380, absint( $raw ) ) );
 					break;
 				default:
-					$sanitized[ $key ] = ( is_int( $current_val ) || is_bool( $raw ) || in_array( $key, array( 'stripe_enabled', 'paypal_enabled', 'onsite_enabled', 'admin_notifications', 'delete_data_on_uninstall' ), true ) )
+					$sanitized[ $key ] = ( is_int( $current_val ) || is_bool( $raw ) || in_array( $key, array( 'stripe_enabled', 'paypal_enabled', 'onsite_enabled', 'bank_enabled', 'admin_notifications', 'delete_data_on_uninstall' ), true ) )
 						? absint( $raw )
 						: sanitize_text_field( (string) $raw );
 			}
 		}
 
 		if ( '' !== $sanitized['stripe_secret_key'] && ! preg_match( '/^(sk|rk)_(test|live)_/', $sanitized['stripe_secret_key'] ) ) {
-			return new WP_Error( 'cf_invalid_key', 'The Stripe secret key should start with sk_test_ or sk_live_ (not the publishable pk_ key).', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid_key', __( 'The Stripe secret key should start with sk_test_ or sk_live_ (not the publishable pk_ key).', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		if ( '' !== $sanitized['stripe_webhook_secret'] && 0 !== strpos( $sanitized['stripe_webhook_secret'], 'whsec_' ) ) {
-			return new WP_Error( 'cf_invalid_key', 'The Stripe webhook signing secret should start with whsec_.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid_key', __( 'The Stripe webhook signing secret should start with whsec_.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		update_option( 'chronoforge_settings', $sanitized );

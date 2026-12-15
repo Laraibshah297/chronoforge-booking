@@ -31,23 +31,38 @@ Drop the `chronoforge-booking` folder inside `htdocs/wordpress/wp-content/plugin
 
 1. Log into WordPress Admin (`/wp-admin`).
 2. Navigate to **Plugins → Installed Plugins** and click **Activate** on **ChronoForge Booking**.
-3. Upon activation, `CF_DB::install()` automatically:
-   - Creates all **14 relational database tables** (`wp_cf_*`).
-   - Seeds **3 Categories**, **4 Services** (with buffer times & deposit options), **4 Service Extras**, **2 Locations**, **3 Staff Members** (with Monday–Saturday shift schedules), **2 Upcoming Workshops/Events**, and a **`WELCOME20`** coupon code (20% off).
-4. Click **ChronoForge** in the left WordPress Admin menu to open the Command Center SPA.
+3. Activation creates the plugin's database tables (`wp_cf_*`), one default location, and the **Booking Manager** role. It adds **no sample data**, so a client's live site starts clean.
+4. Click **ChronoForge** in the admin menu. While the site has no services, staff or bookings, the dashboard shows a **Getting started** card with **Load demo data**: 3 categories, 4 services with extras, 3 staff members with schedules, 2 events and a `WELCOME20` coupon. Delete them before going live.
+5. Set up your real data:
+   - **Services**: name, duration, price, buffers, deposit, capacity.
+   - **Employees → Edit schedule**: hours and breaks for each day, which services the person does, and their time off.
+   - **Employees → Company holidays & closures**: days nobody can be booked (tick *Repeat every year* for fixed public holidays).
+   - **Settings → Booking rules**: *Minimum notice* (default 30 minutes) and *How far ahead customers can book* (default 90 days).
+6. To let a colleague run bookings without being an administrator, give them the **Booking Manager** role under **Users**. They can't see Settings or payment keys.
 
 ---
 
-## 3. Setting Up Elementor (100% Free Core Version)
+## 3. Setting Up Elementor (Free Version Is Enough)
 
-ChronoForge works with the **Free version of Elementor** from WordPress.org (Elementor Pro is **not** required):
-1. In WordPress Admin, go to **Plugins → Add New Plugin** → Search **Elementor** → Click **Install Now** & **Activate**.
-2. Create a new page (**Pages → Add New**) and click **Edit with Elementor**.
-3. In the left Elementor widget panel, scroll to the **ChronoForge Booking** category or search `ChronoForge`:
-   - Drag **ChronoForge Booking Wizard** onto the canvas for the step-by-step appointment scheduler.
-   - Drag **ChronoForge Service Catalog** onto the canvas for the filterable service cards grid.
-   - Drag **ChronoForge Events Calendar** onto the canvas for multi-seat workshops and events.
-4. Use the **Content** tab to pre-filter by Category, Service, Employee, or Location, and use the **Style** tab to customize the Brand Accent Color, Surface Color, Text Color, and Border Radius live!
+ChronoForge works with the **free Elementor** from WordPress.org; Elementor Pro is not required.
+1. Install and activate **Elementor** (**Plugins → Add New Plugin**).
+2. Edit a page with Elementor and search the widget panel for `ChronoForge`, or open the **ChronoForge Booking** category:
+
+   | Widget | Use it for |
+   | :--- | :--- |
+   | **Booking Form** | The step-by-step booking wizard. Optionally lock it to one service, category, staff member or location. |
+   | **Service Catalog** | Service cards with prices; "Schedule" opens the booking form under the grid. Responsive columns, optional search. |
+   | **Events & Classes** | Upcoming multi-seat events with ticket booking. |
+   | **Book Now Button** | A button that opens the booking form in a popup (optionally preset to a service or staff member), or links to a page. |
+   | **Team Members** | Staff cards with photo, title, bio, services and a "Book with …" button that opens the popup for that person. |
+   | **Customer Panel** | Customers find their booking to reschedule, cancel or pay. |
+   | **Employee Panel** | Each staff member's agenda from their private link. |
+
+3. **Content** tab: services, categories, staff and locations are dropdowns of your own data.
+4. **Style** tab: brand colour, text, backgrounds, borders, typography for body and headings, corner radius, padding, card border and shadow, and button colours (normal and hover), typography, padding and radius. Hover and light shades follow the brand colour automatically.
+5. Widgets also work inside **Elementor popups** and update live in the editor.
+
+The site-wide brand colour is in **ChronoForge → Settings → Brand accent color**; a widget's own colour overrides it.
 
 ---
 
@@ -80,7 +95,8 @@ Before you start, create two pages and paste their URLs into **ChronoForge → S
 4. Pay for a test booking with a sandbox *personal* account (**Testing Tools → Sandbox Accounts**).
 5. To go live, create a Live app, switch the environment to **Live** and use the live credentials and live webhook ID.
 
-### 4.3 Pay at venue and holds
+### 4.3 Bank transfer, pay at venue and holds
+- **Bank transfer**: turn it on in **Settings → Bank transfer**, set the name customers see (e.g. "Bank transfer / JazzCash") and your account details. Customers who choose it get a confirmed booking, and the instructions, with the amount and their booking code as the reference, on the receipt and in the confirmation email. When the money arrives, open the booking and click **Mark paid**. Bank transfer is only offered once the instructions are filled in.
 - **Pay at Venue** lets customers book now and pay in person. Turn it off if you only want online payment.
 - **Hold unpaid online bookings for** (default 30 minutes) is how long a slot stays reserved while the customer is paying. Unpaid holds are released automatically.
 - Payments need HTTPS on a live site. Webhooks need the site to be reachable from the internet, so they will not arrive on `localhost`. Bookings still confirm when the customer returns from the gateway, and you can use the [Stripe CLI](https://docs.stripe.com/stripe-cli) (`stripe listen --forward-to …`) to test webhooks locally.
@@ -91,8 +107,10 @@ Before you start, create two pages and paste their URLs into **ChronoForge → S
 
 | Shortcode | Attributes | Description |
 | :--- | :--- | :--- |
-| `[chronoforge_booking]` | `service="1" category="2" employee="1" location="1" accent="#2563eb"` | Renders the Split-Pane Step-by-Step Booking Wizard |
-| `[chronoforge_catalog]` | `category="all" columns="3" show_search="yes"` | Renders the Service Catalog Grid with instant drawer booking |
-| `[chronoforge_events]` | `limit="6"` | Renders the Upcoming Events & Workshops Ticket Calendar |
-| `[chronoforge_customer_portal]` | *(none)* | Customer Self-Service Portal (reschedule, cancel, `.ics` export) |
-| `[chronoforge_staff_portal]` | *(none)* | Employee Front-End Portal (daily schedule, attendance, notes) |
+| `[chronoforge_booking]` | `service="1" category="2" employee="1" location="1" title="…" show_sidebar="yes" accent="#2563eb" surface="#ffffff" radius="16px"` | Booking form. A preset `service` or `employee` locks the form to that choice. |
+| `[chronoforge_catalog]` | `category="2" columns="3" show_search="yes" accent="…"` | Service catalog; `columns` 1–4 (fewer on tablets and phones). |
+| `[chronoforge_events]` | `limit="6" accent="…"` | Upcoming events and classes. |
+| `[chronoforge_button]` | `text="Book now" service="1" employee="2" category="3" location="1" align="center" accent="…"` or `url="https://…" new_tab="yes"` | Book Now button. Opens the booking form in a popup; with `url` it links to that page instead. |
+| `[chronoforge_team]` | `service="1" ids="1,3" columns="3" show_bio="yes" show_services="yes" show_button="yes" button_text="Book with %s"` | Team cards; `%s` in the button text becomes the first name. |
+| `[chronoforge_customer_portal]` | `accent="…"` | Customer panel (reschedule, cancel, pay, `.ics`). |
+| `[chronoforge_staff_portal]` | `accent="…"` | Employee panel (agenda, check-in, notes). |
