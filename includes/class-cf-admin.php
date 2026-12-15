@@ -24,8 +24,8 @@ class CF_Admin {
 	 */
 	public static function register_menu() {
 		add_menu_page(
-			'ChronoForge Booking',
-			'ChronoForge',
+			__( 'ChronoForge Booking', 'chronoforge-booking' ),
+			__( 'Bookings', 'chronoforge-booking' ),
 			CF_REST::admin_capability(),
 			'chronoforge',
 			array( __CLASS__, 'render_admin_spa' ),
@@ -34,21 +34,26 @@ class CF_Admin {
 		);
 
 		$subpages = array(
-			'dashboard'    => 'Dashboard',
-			'calendar'     => 'Schedule Calendar',
-			'appointments' => 'Appointments',
-			'services'     => 'Services & Extras',
-			'employees'    => 'Staff & Shifts',
-			'events'       => 'Events & Workshops',
-			'customers'    => 'Customers CRM',
-			'coupons'      => 'Coupons & Payments',
-			'settings'     => 'Settings & Gateways',
+			'dashboard'    => __( '%s', 'chronoforge-booking' ),
+			'calendar'     => __( '%s', 'chronoforge-booking' ),
+			'appointments' => __( '%s', 'chronoforge-booking' ),
+			'services'     => __( '%s', 'chronoforge-booking' ),
+			'employees'    => __( '%s', 'chronoforge-booking' ),
+			'events'       => __( '%s', 'chronoforge-booking' ),
+			'customers'    => __( '%s', 'chronoforge-booking' ),
+			'coupons'      => __( '%s', 'chronoforge-booking' ),
+			'settings'     => __( '%s', 'chronoforge-booking' ),
 		);
+
+		if ( ! CF_Roles::can_edit_settings() ) {
+			unset( $subpages['settings'] );
+		}
 
 		foreach ( $subpages as $slug => $label ) {
 			add_submenu_page(
 				'chronoforge',
-				'ChronoForge — ' . $label,
+				/* translators: %s: admin page name. */
+				sprintf( __( 'ChronoForge — %s', 'chronoforge-booking' ), $label ),
 				$label,
 				CF_REST::admin_capability(),
 				'dashboard' === $slug ? 'chronoforge' : 'chronoforge-' . $slug,
@@ -70,7 +75,7 @@ class CF_Admin {
 		<div class="wrap cf-admin-wrap">
 			<div id="chronoforge-admin-app" data-initial-tab="<?php echo esc_attr( $tab ); ?>">
 				<div class="cf-admin-loading">
-					<h2>Loading ChronoForge Command Center...</h2>
+					<h2><?php esc_html_e( 'Loading bookings…', 'chronoforge-booking' ); ?></h2>
 				</div>
 			</div>
 		</div>
@@ -81,7 +86,7 @@ class CF_Admin {
 	 * Export Appointments CSV when ?cf_export_csv=appointments is requested in wp-admin
 	 */
 	public static function handle_csv_export() {
-		if ( empty( $_GET['cf_export_csv'] ) || ! current_user_can( CF_REST::admin_capability() ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['cf_export_csv'] ) || ! CF_Roles::can_manage() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 
@@ -110,9 +115,9 @@ class CF_Admin {
 		header( 'Content-Disposition: attachment; filename=chronoforge-bookings-' . gmdate( 'Y-m-d' ) . '.csv' );
 
 		$output = fopen( 'php://output', 'w' );
-		fputcsv( $output, array( 'Booking Code', 'Date', 'Start', 'End', 'Service', 'Staff', 'Customer', 'Email', 'Phone', 'Total', 'Paid', 'Gateway', 'Payment Status', 'Status' ) );
+		fputcsv( $output, array( __( 'Booking Code', 'chronoforge-booking' ), __( 'Date', 'chronoforge-booking' ), __( 'Start', 'chronoforge-booking' ), __( 'End', 'chronoforge-booking' ), __( 'Service', 'chronoforge-booking' ), __( 'Staff', 'chronoforge-booking' ), __( 'Customer', 'chronoforge-booking' ), __( 'Email', 'chronoforge-booking' ), __( 'Phone', 'chronoforge-booking' ), __( 'Total', 'chronoforge-booking' ), __( 'Paid', 'chronoforge-booking' ), __( 'Gateway', 'chronoforge-booking' ), __( 'Payment Status', 'chronoforge-booking' ), __( 'Status', 'chronoforge-booking' ) ) );
 		foreach ( $rows as $row ) {
-			fputcsv( $output, $row );
+			fputcsv( $output, array_map( array( 'CF_Security', 'csv_cell' ), $row ) );
 		}
 		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		exit;

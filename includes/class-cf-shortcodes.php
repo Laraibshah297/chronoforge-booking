@@ -69,7 +69,7 @@ class CF_Shortcodes {
 				'surface'      => '',
 				'radius'       => '',
 				'show_sidebar' => 'yes',
-				'title'        => 'Schedule Your Appointment',
+				'title'        => __( 'Schedule Your Appointment', 'chronoforge-booking' ),
 			),
 			$atts,
 			'chronoforge_booking'

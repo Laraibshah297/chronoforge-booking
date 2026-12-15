@@ -10,6 +10,12 @@ export default async function globalSetup() {
 		return; // demo-only run: no WordPress site involved
 	}
 
+	// A fresh install has no catalog: load the demo services, staff and events (409 = already has data).
+	const demo = await post('/admin/demo', {}, { admin: true });
+	if (demo.status !== 200 && demo.status !== 409) {
+		throw new Error('Could not load demo data: ' + JSON.stringify(demo.body));
+	}
+
 	const res = await post(
 		'/admin/settings',
 		{
@@ -27,6 +33,10 @@ export default async function globalSetup() {
 			onsite_enabled: 1,
 			payment_hold_minutes: 30,
 			min_Cancel_notice_hours: 12,
+			min_lead_minutes: 30,
+			max_advance_days: 90,
+			rate_limit_per_hour: 0, // the suite books far more than a real visitor would
+			bank_enabled: 0,
 			customer_portal_url: BASE + '/?page_id=7',
 			staff_portal_url: BASE + '/?page_id=8',
 		},

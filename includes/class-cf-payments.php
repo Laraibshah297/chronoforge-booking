@@ -148,7 +148,7 @@ class CF_Payments {
 		if ( '' === $clean_code ) {
 			return array(
 				'valid'   => false,
-				'message' => 'Please enter a coupon code.',
+				'message' => __( 'Please enter a coupon code.', 'chronoforge-booking' ),
 			);
 		}
 
@@ -161,28 +161,28 @@ class CF_Payments {
 		if ( ! $coupon ) {
 			return array(
 				'valid'   => false,
-				'message' => 'Invalid or inactive coupon code.',
+				'message' => __( 'Invalid or inactive coupon code.', 'chronoforge-booking' ),
 			);
 		}
 
 		if ( (int) $coupon['max_uses'] > 0 && (int) $coupon['used_count'] >= (int) $coupon['max_uses'] ) {
 			return array(
 				'valid'   => false,
-				'message' => 'This coupon has reached its usage limit.',
+				'message' => __( 'This coupon has reached its usage limit.', 'chronoforge-booking' ),
 			);
 		}
 
 		if ( ! empty( $coupon['expires_at'] ) && $coupon['expires_at'] < current_time( 'Y-m-d' ) ) {
 			return array(
 				'valid'   => false,
-				'message' => 'This coupon has expired.',
+				'message' => __( 'This coupon has expired.', 'chronoforge-booking' ),
 			);
 		}
 
 		if ( $subtotal < (float) $coupon['min_order_amount'] ) {
 			return array(
 				'valid'   => false,
-				'message' => sprintf( 'Minimum order amount of %0.2f required for this coupon.', (float) $coupon['min_order_amount'] ),
+				'message' => sprintf( /* translators: %0.2f: minimum amount. */ __( 'Minimum order amount of %0.2f required for this coupon.', 'chronoforge-booking' ), (float) $coupon['min_order_amount'] ),
 			);
 		}
 
@@ -198,7 +198,7 @@ class CF_Payments {
 			'discount_type'   => $coupon['discount_type'],
 			'discount_value'  => (float) $coupon['discount_value'],
 			'discount_amount' => $discount,
-			'message'         => sprintf( 'Coupon %s applied (-%0.2f)!', $coupon['code'], $discount ),
+			'message'         => sprintf( /* translators: 1: coupon code, 2: discount amount. */ __( 'Coupon %1$s applied (-%2$0.2f)!', 'chronoforge-booking' ), $coupon['code'], $discount ),
 		);
 	}
 
@@ -209,20 +209,11 @@ class CF_Payments {
 	/**
 	 * Whether a gateway is switched on AND has the credentials it needs.
 	 *
-	 * @param string $gateway stripe|paypal|onsite.
+	 * @param string $gateway Gateway id.
 	 * @return bool
 	 */
 	public static function is_gateway_ready( $gateway ) {
-		$s = CF_DB::get_settings();
-		switch ( $gateway ) {
-			case 'stripe':
-				return ! empty( $s['stripe_enabled'] ) && '' !== trim( (string) $s['stripe_secret_key'] );
-			case 'paypal':
-				return ! empty( $s['paypal_enabled'] ) && '' !== trim( (string) $s['paypal_client_id'] ) && '' !== trim( (string) $s['paypal_client_secret'] );
-			case 'onsite':
-				return ! empty( $s['onsite_enabled'] );
-		}
-		return false;
+		return CF_Gateways::is_ready( (string) $gateway );
 	}
 
 	/**
@@ -231,7 +222,7 @@ class CF_Payments {
 	 * @return string[]
 	 */
 	public static function available_gateways() {
-		return array_values( array_filter( array( 'stripe', 'paypal', 'onsite' ), array( __CLASS__, 'is_gateway_ready' ) ) );
+		return CF_Gateways::available_ids();
 	}
 
 	/**
@@ -414,7 +405,7 @@ class CF_Payments {
 		if ( $row && 'event' === $subject['type'] ) {
 			$t    = CF_DB::table( 'events' );
 			$name = (string) $wpdb->get_var( $wpdb->prepare( "SELECT title FROM {$t} WHERE id = %d", (int) $row['event_id'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$name = sprintf( '%s × %d', $name ? $name : 'Event ticket', (int) $row['tickets'] );
+			$name = sprintf( '%s × %d', $name ? $name : __( 'Event ticket', 'chronoforge-booking' ), (int) $row['tickets'] );
 		} elseif ( $row ) {
 			$t    = CF_DB::table( 'services' );
 			$name = (string) $wpdb->get_var( $wpdb->prepare( "SELECT name FROM {$t} WHERE id = %d", (int) $row['service_id'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -481,24 +472,22 @@ class CF_Payments {
 	public static function start_checkout( $payment_id, $return_url = '' ) {
 		$payment = self::get_payment( $payment_id );
 		if ( ! $payment ) {
-			return new WP_Error( 'cf_payment_missing', 'Payment record not found.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_payment_missing', __( 'Payment record not found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 		if ( 'pending' !== $payment['status'] ) {
-			return new WP_Error( 'cf_payment_not_pending', 'This payment is no longer awaiting checkout.', array( 'status' => 409 ) );
+			return new WP_Error( 'cf_payment_not_pending', __( 'This payment is no longer awaiting checkout.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 		}
 		if ( ! self::is_gateway_ready( $payment['gateway'] ) ) {
-			return new WP_Error( 'cf_gateway_unavailable', 'This payment method is not available right now.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_gateway_unavailable', __( 'This payment method is not available right now.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$return_url = $return_url ? $return_url : home_url( '/' );
 
-		if ( 'stripe' === $payment['gateway'] ) {
-			$result = self::create_stripe_checkout_session( $payment, $return_url );
-		} elseif ( 'paypal' === $payment['gateway'] ) {
-			$result = self::create_paypal_order( $payment, $return_url );
-		} else {
-			return new WP_Error( 'cf_gateway_invalid', 'Unsupported payment gateway.', array( 'status' => 400 ) );
+		$gateway = CF_Gateways::get( $payment['gateway'] );
+		if ( ! $gateway || ! $gateway->is_online() ) {
+			return new WP_Error( 'cf_gateway_invalid', __( 'Unsupported payment gateway.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
+		$result = $gateway->start_checkout( $payment, $return_url );
 
 		if ( is_wp_error( $result ) ) {
 			self::log( 'checkout_failed', array( 'payment_id' => (int) $payment['id'], 'error' => $result->get_error_message() ) );
@@ -553,7 +542,7 @@ class CF_Payments {
 			return $session;
 		}
 		if ( empty( $session['url'] ) || empty( $session['id'] ) ) {
-			return new WP_Error( 'cf_stripe_no_url', 'Stripe did not return a checkout URL.', array( 'status' => 502 ) );
+			return new WP_Error( 'cf_stripe_no_url', __( 'Stripe did not return a checkout URL.', 'chronoforge-booking' ), array( 'status' => 502 ) );
 		}
 
 		return array(
@@ -616,7 +605,7 @@ class CF_Payments {
 			}
 		}
 		if ( empty( $order['id'] ) || '' === $approve ) {
-			return new WP_Error( 'cf_paypal_no_url', 'PayPal did not return an approval URL.', array( 'status' => 502 ) );
+			return new WP_Error( 'cf_paypal_no_url', __( 'PayPal did not return an approval URL.', 'chronoforge-booking' ), array( 'status' => 502 ) );
 		}
 
 		return array(
@@ -647,49 +636,35 @@ class CF_Payments {
 		if ( ! $payment || $payment['gateway'] !== $gateway ) {
 			return array(
 				'result'  => 'failed',
-				'message' => 'We could not find that payment.',
+				'message' => __( 'We could not find that payment.', 'chronoforge-booking' ),
 			);
 		}
 
 		if ( 'completed' === $payment['status'] ) {
 			return array(
 				'result'  => 'paid',
-				'message' => 'Payment received — your booking is confirmed.',
+				'message' => __( 'Payment received — your booking is confirmed.', 'chronoforge-booking' ),
 			);
 		}
 
 		if ( 'cancelled' === $status ) {
 			return array(
 				'result'  => ( 'pending' === $payment['status'] ) ? 'cancelled' : 'expired',
-				'message' => 'Payment was not completed.',
+				'message' => __( 'Payment was not completed.', 'chronoforge-booking' ),
 			);
 		}
 
 		if ( 'pending' !== $payment['status'] ) {
 			return array(
 				'result'  => 'expired',
-				'message' => 'This checkout has expired. Please make a new booking.',
+				'message' => __( 'This checkout has expired. Please make a new booking.', 'chronoforge-booking' ),
 			);
 		}
 
-		if ( 'stripe' === $gateway ) {
-			$session_id = sanitize_text_field( (string) ( $query['session_id'] ?? '' ) );
-			if ( '' === $session_id || $session_id !== $payment['gateway_order_id'] ) {
-				$session_id = $payment['gateway_order_id'];
-			}
-			$res = self::confirm_stripe_session( $session_id );
-		} elseif ( 'paypal' === $gateway ) {
-			$order_id = sanitize_text_field( (string) ( $query['token'] ?? '' ) );
-			if ( '' === $order_id || $order_id !== $payment['gateway_order_id'] ) {
-				return array(
-					'result'  => 'failed',
-					'message' => 'PayPal order mismatch.',
-				);
-			}
-			$res = self::capture_paypal_order( $order_id );
-		} else {
-			$res = new WP_Error( 'cf_gateway_invalid', 'Unsupported gateway.' );
-		}
+		$gw  = CF_Gateways::get( $gateway );
+		$res = ( $gw && $gw->is_online() )
+			? $gw->confirm_return( $payment, $query )
+			: new WP_Error( 'cf_gateway_invalid', __( 'Unsupported gateway.', 'chronoforge-booking' ) );
 
 		if ( is_wp_error( $res ) ) {
 			return array(
@@ -700,7 +675,7 @@ class CF_Payments {
 
 		return array(
 			'result'  => 'paid',
-			'message' => 'Payment received — your booking is confirmed.',
+			'message' => __( 'Payment received — your booking is confirmed.', 'chronoforge-booking' ),
 		);
 	}
 
@@ -713,7 +688,7 @@ class CF_Payments {
 	public static function confirm_stripe_session( $session_id ) {
 		$payment = self::get_payment_by_gateway_order( $session_id );
 		if ( ! $payment ) {
-			return new WP_Error( 'cf_payment_missing', 'Unknown Stripe checkout session.' );
+			return new WP_Error( 'cf_payment_missing', __( 'Unknown Stripe checkout session.', 'chronoforge-booking' ) );
 		}
 		$session = self::stripe_request( 'GET', '/checkout/sessions/' . rawurlencode( $session_id ) );
 		if ( is_wp_error( $session ) ) {
@@ -731,23 +706,23 @@ class CF_Payments {
 	 */
 	public static function apply_stripe_session( $payment, $session ) {
 		if ( ( $session['id'] ?? '' ) !== $payment['gateway_order_id'] ) {
-			return new WP_Error( 'cf_stripe_mismatch', 'Stripe session does not belong to this booking.' );
+			return new WP_Error( 'cf_stripe_mismatch', __( 'Stripe session does not belong to this booking.', 'chronoforge-booking' ) );
 		}
 		if ( ( $session['client_reference_id'] ?? '' ) !== $payment['reference'] ) {
-			return new WP_Error( 'cf_stripe_mismatch', 'Stripe session reference mismatch.' );
+			return new WP_Error( 'cf_stripe_mismatch', __( 'Stripe session reference mismatch.', 'chronoforge-booking' ) );
 		}
 		if ( 'paid' !== ( $session['payment_status'] ?? '' ) ) {
 			if ( 'complete' === ( $session['status'] ?? '' ) ) {
 				// Delayed payment methods (e.g. bank debits): webhook will finish it.
-				return new WP_Error( 'cf_payment_processing', 'Your payment is processing. You will receive a confirmation email once it clears.' );
+				return new WP_Error( 'cf_payment_processing', __( 'Your payment is processing. You will receive a confirmation email once it clears.', 'chronoforge-booking' ) );
 			}
-			return new WP_Error( 'cf_stripe_unpaid', 'Stripe reports this checkout as unpaid.' );
+			return new WP_Error( 'cf_stripe_unpaid', __( 'Stripe reports this checkout as unpaid.', 'chronoforge-booking' ) );
 		}
 		if ( strtoupper( (string) ( $session['currency'] ?? '' ) ) !== strtoupper( $payment['currency'] ) ) {
-			return new WP_Error( 'cf_amount_mismatch', 'Payment currency does not match the booking.' );
+			return new WP_Error( 'cf_amount_mismatch', __( 'Payment currency does not match the booking.', 'chronoforge-booking' ) );
 		}
 		if ( (int) ( $session['amount_total'] ?? -1 ) !== self::to_minor_units( $payment['amount'], $payment['currency'] ) ) {
-			return new WP_Error( 'cf_amount_mismatch', 'Paid amount does not match the booking total.' );
+			return new WP_Error( 'cf_amount_mismatch', __( 'Paid amount does not match the booking total.', 'chronoforge-booking' ) );
 		}
 
 		$intent = $session['payment_intent'] ?? '';
@@ -772,13 +747,13 @@ class CF_Payments {
 	public static function capture_paypal_order( $order_id ) {
 		$payment = self::get_payment_by_gateway_order( $order_id );
 		if ( ! $payment ) {
-			return new WP_Error( 'cf_payment_missing', 'Unknown PayPal order.' );
+			return new WP_Error( 'cf_payment_missing', __( 'Unknown PayPal order.', 'chronoforge-booking' ) );
 		}
 		if ( 'completed' === $payment['status'] ) {
 			return true;
 		}
 		if ( 'pending' !== $payment['status'] ) {
-			return new WP_Error( 'cf_payment_expired', 'This booking hold has expired, so the PayPal payment was not captured.' );
+			return new WP_Error( 'cf_payment_expired', __( 'This booking hold has expired, so the PayPal payment was not captured.', 'chronoforge-booking' ) );
 		}
 
 		$capture = self::paypal_request( 'POST', '/v2/checkout/orders/' . rawurlencode( $order_id ) . '/capture', new stdClass(), array( 'PayPal-Request-Id' => 'cf-capture-' . $payment['id'] ) );
@@ -805,18 +780,18 @@ class CF_Payments {
 	 */
 	public static function apply_paypal_order( $payment, $order ) {
 		if ( ( $order['id'] ?? '' ) !== $payment['gateway_order_id'] ) {
-			return new WP_Error( 'cf_paypal_mismatch', 'PayPal order does not belong to this booking.' );
+			return new WP_Error( 'cf_paypal_mismatch', __( 'PayPal order does not belong to this booking.', 'chronoforge-booking' ) );
 		}
 		$unit    = $order['purchase_units'][0] ?? array();
 		$capture = $unit['payments']['captures'][0] ?? null;
 
 		if ( ! $capture ) {
-			return new WP_Error( 'cf_paypal_unpaid', 'PayPal has not captured this payment.' );
+			return new WP_Error( 'cf_paypal_unpaid', __( 'PayPal has not captured this payment.', 'chronoforge-booking' ) );
 		}
 		$cap_status = $capture['status'] ?? '';
 		if ( 'PENDING' === $cap_status ) {
 			self::update_payment( (int) $payment['id'], array( 'transaction_id' => (string) $capture['id'] ) );
-			return new WP_Error( 'cf_payment_processing', 'PayPal is reviewing this payment. You will receive a confirmation email once it clears.' );
+			return new WP_Error( 'cf_payment_processing', __( 'PayPal is reviewing this payment. You will receive a confirmation email once it clears.', 'chronoforge-booking' ) );
 		}
 		if ( 'COMPLETED' !== $cap_status ) {
 			return new WP_Error( 'cf_paypal_unpaid', 'PayPal capture status: ' . $cap_status );
@@ -825,7 +800,7 @@ class CF_Payments {
 		$currency = strtoupper( (string) ( $capture['amount']['currency_code'] ?? '' ) );
 		$value    = (string) ( $capture['amount']['value'] ?? '' );
 		if ( $currency !== strtoupper( $payment['currency'] ) || self::paypal_amount( $value, $currency ) !== self::paypal_amount( $payment['amount'], $currency ) ) {
-			return new WP_Error( 'cf_amount_mismatch', 'Paid amount does not match the booking total.' );
+			return new WP_Error( 'cf_amount_mismatch', __( 'Paid amount does not match the booking total.', 'chronoforge-booking' ) );
 		}
 
 		return self::complete_payment( (int) $payment['id'], (string) $capture['id'], (float) $value, $order );
@@ -850,7 +825,7 @@ class CF_Payments {
 		$payment = self::get_payment( $payment_id );
 
 		if ( ! $payment ) {
-			return new WP_Error( 'cf_payment_missing', 'Payment record not found.' );
+			return new WP_Error( 'cf_payment_missing', __( 'Payment record not found.', 'chronoforge-booking' ) );
 		}
 		if ( 'completed' === $payment['status'] ) {
 			return true;
@@ -1088,7 +1063,7 @@ class CF_Payments {
 	// =========================================================================
 
 	/**
-	 * Refund a completed Stripe or PayPal payment (fully or partially).
+	 * Refund a completed online payment (fully or partially) through its gateway.
 	 *
 	 * @param int        $payment_id Payment ID.
 	 * @param float|null $amount     Amount to refund, null for the remaining balance.
@@ -1097,52 +1072,25 @@ class CF_Payments {
 	public static function refund( $payment_id, $amount = null ) {
 		$payment = self::get_payment( $payment_id );
 		if ( ! $payment ) {
-			return new WP_Error( 'cf_payment_missing', 'Payment not found.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_payment_missing', __( 'Payment not found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 		if ( ! in_array( $payment['status'], array( 'completed', 'partially_refunded' ), true ) ) {
-			return new WP_Error( 'cf_refund_invalid', 'Only completed payments can be refunded.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_refund_invalid', __( 'Only completed payments can be refunded.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
-		if ( ! in_array( $payment['gateway'], array( 'stripe', 'paypal' ), true ) ) {
-			return new WP_Error( 'cf_refund_manual', 'On-site payments must be refunded manually.', array( 'status' => 400 ) );
+		$gateway = CF_Gateways::get( $payment['gateway'] );
+		if ( ! $gateway || ! $gateway->supports_refunds() ) {
+			return new WP_Error( 'cf_refund_manual', __( 'Payments made with this method must be refunded manually.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$remaining = round( (float) $payment['amount'] - (float) $payment['refunded_amount'], 2 );
 		$amount    = ( null === $amount || '' === $amount ) ? $remaining : round( (float) $amount, 2 );
 		if ( $amount <= 0 || $amount > $remaining + 0.001 ) {
-			return new WP_Error( 'cf_refund_amount', sprintf( 'Refund amount must be between 0.01 and %0.2f.', $remaining ), array( 'status' => 400 ) );
+			return new WP_Error( 'cf_refund_amount', sprintf( /* translators: %0.2f: maximum refundable amount. */ __( 'Refund amount must be between 0.01 and %0.2f.', 'chronoforge-booking' ), $remaining ), array( 'status' => 400 ) );
 		}
 
-		if ( 'stripe' === $payment['gateway'] ) {
-			$res = self::stripe_request(
-				'POST',
-				'/refunds',
-				array(
-					'payment_intent'       => $payment['transaction_id'],
-					'amount'               => self::to_minor_units( $amount, $payment['currency'] ),
-					'metadata[payment_id]' => (int) $payment['id'],
-				),
-				'cf-refund-' . $payment['id'] . '-' . wp_generate_password( 8, false )
-			);
-			if ( is_wp_error( $res ) ) {
-				return $res;
-			}
-			$refund_id = $res['id'] ?? '';
-		} else {
-			$res = self::paypal_request(
-				'POST',
-				'/v2/payments/captures/' . rawurlencode( $payment['transaction_id'] ) . '/refund',
-				array(
-					'amount' => array(
-						'value'         => self::paypal_amount( $amount, $payment['currency'] ),
-						'currency_code' => strtoupper( $payment['currency'] ),
-					),
-				),
-				array( 'PayPal-Request-Id' => 'cf-refund-' . $payment['id'] . '-' . wp_generate_password( 8, false ) )
-			);
-			if ( is_wp_error( $res ) ) {
-				return $res;
-			}
-			$refund_id = $res['id'] ?? '';
+		$refund_id = $gateway->refund( $payment, $amount );
+		if ( is_wp_error( $refund_id ) ) {
+			return $refund_id;
 		}
 
 		self::record_refund( $payment, $amount );
@@ -1247,10 +1195,10 @@ class CF_Payments {
 		$secret   = trim( (string) $settings['stripe_webhook_secret'] );
 
 		if ( '' === $secret ) {
-			return new WP_Error( 'cf_webhook_not_configured', 'Stripe webhook signing secret is not configured.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_webhook_not_configured', __( 'Stripe webhook signing secret is not configured.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		if ( ! self::verify_stripe_webhook( $payload, (string) $sig_header, $secret ) ) {
-			return new WP_Error( 'cf_stripe_sig_invalid', 'Invalid Stripe webhook signature.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_stripe_sig_invalid', __( 'Invalid Stripe webhook signature.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$event = json_decode( $payload, true );
@@ -1304,12 +1252,12 @@ class CF_Payments {
 		$webhook_id = trim( (string) $settings['paypal_webhook_id'] );
 
 		if ( '' === $webhook_id || ! self::is_gateway_ready( 'paypal' ) ) {
-			return new WP_Error( 'cf_webhook_not_configured', 'PayPal webhook ID is not configured.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_webhook_not_configured', __( 'PayPal webhook ID is not configured.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$event = json_decode( $payload, true );
 		if ( ! is_array( $event ) ) {
-			return new WP_Error( 'cf_webhook_invalid', 'Invalid JSON.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_webhook_invalid', __( 'Invalid JSON.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$verify = self::paypal_request(
@@ -1326,7 +1274,7 @@ class CF_Payments {
 			)
 		);
 		if ( is_wp_error( $verify ) || 'SUCCESS' !== ( $verify['verification_status'] ?? '' ) ) {
-			return new WP_Error( 'cf_paypal_sig_invalid', 'Invalid PayPal webhook signature.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_paypal_sig_invalid', __( 'Invalid PayPal webhook signature.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$type     = $event['event_type'] ?? '';
@@ -1395,31 +1343,21 @@ class CF_Payments {
 	 * @return array {ok:bool, message:string}
 	 */
 	public static function test_connection( $gateway ) {
-		$s = CF_DB::get_settings();
-		if ( 'stripe' === $gateway ) {
-			$key = trim( (string) $s['stripe_secret_key'] );
-			if ( '' === $key ) {
-				return array( 'ok' => false, 'message' => 'Add your Stripe secret key first.' );
-			}
-			if ( ! preg_match( '/^(sk|rk)_(test|live)_/', $key ) ) {
-				return array( 'ok' => false, 'message' => 'Stripe secret keys start with sk_test_ or sk_live_.' );
-			}
-			$res = self::stripe_request( 'GET', '/balance' );
-			if ( is_wp_error( $res ) ) {
-				return array( 'ok' => false, 'message' => $res->get_error_message() );
-			}
-			$mode = ( false !== strpos( $key, '_live_' ) ) ? 'LIVE' : 'TEST';
-			return array( 'ok' => true, 'message' => sprintf( 'Connected to Stripe in %s mode.', $mode ) );
+		$gw = CF_Gateways::get( (string) $gateway );
+		if ( ! $gw ) {
+			return array(
+				'ok'      => false,
+				'message' => __( 'Unknown gateway.', 'chronoforge-booking' ),
+			);
 		}
-		if ( 'paypal' === $gateway ) {
-			delete_transient( self::paypal_token_cache_key() );
-			$token = self::paypal_access_token();
-			if ( is_wp_error( $token ) ) {
-				return array( 'ok' => false, 'message' => $token->get_error_message() );
-			}
-			return array( 'ok' => true, 'message' => sprintf( 'Connected to PayPal (%s).', 'live' === $s['paypal_mode'] ? 'LIVE' : 'SANDBOX' ) );
-		}
-		return array( 'ok' => false, 'message' => 'Unknown gateway.' );
+		return $gw->test_connection();
+	}
+
+	/**
+	 * Drop the cached PayPal OAuth token (after credentials change).
+	 */
+	public static function forget_paypal_token() {
+		delete_transient( self::paypal_token_cache_key() );
 	}
 
 	// =========================================================================
@@ -1439,7 +1377,7 @@ class CF_Payments {
 		$s   = CF_DB::get_settings();
 		$key = trim( (string) $s['stripe_secret_key'] );
 		if ( '' === $key ) {
-			return new WP_Error( 'cf_stripe_not_configured', 'Stripe is not configured.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_stripe_not_configured', __( 'Stripe is not configured.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$headers = array(
@@ -1463,14 +1401,14 @@ class CF_Payments {
 
 		$response = wp_remote_request( self::stripe_api_base() . $path, $args );
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'cf_stripe_http', 'Could not reach Stripe: ' . $response->get_error_message(), array( 'status' => 502 ) );
+			return new WP_Error( 'cf_stripe_http', sprintf( /* translators: %s: error message. */ __( 'Could not reach Stripe: %s', 'chronoforge-booking' ), $response->get_error_message() ), array( 'status' => 502 ) );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		if ( $code < 200 || $code >= 300 || ! is_array( $data ) ) {
-			$msg = is_array( $data ) && ! empty( $data['error']['message'] ) ? $data['error']['message'] : 'Unexpected response (HTTP ' . $code . ').';
+			$msg = is_array( $data ) && ! empty( $data['error']['message'] ) ? $data['error']['message'] : sprintf( /* translators: %d: HTTP status code. */ __( 'Unexpected response (HTTP %d).', 'chronoforge-booking' ), $code );
 			return new WP_Error( 'cf_stripe_api', 'Stripe: ' . $msg, array( 'status' => 502 ) );
 		}
 		return $data;
@@ -1502,7 +1440,7 @@ class CF_Payments {
 		$id     = trim( (string) $s['paypal_client_id'] );
 		$secret = trim( (string) $s['paypal_client_secret'] );
 		if ( '' === $id || '' === $secret ) {
-			return new WP_Error( 'cf_paypal_not_configured', 'Add your PayPal Client ID and Secret first.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_paypal_not_configured', __( 'Add your PayPal Client ID and Secret first.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$response = wp_remote_post(
@@ -1517,11 +1455,11 @@ class CF_Payments {
 			)
 		);
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'cf_paypal_http', 'Could not reach PayPal: ' . $response->get_error_message(), array( 'status' => 502 ) );
+			return new WP_Error( 'cf_paypal_http', sprintf( /* translators: %s: error message. */ __( 'Could not reach PayPal: %s', 'chronoforge-booking' ), $response->get_error_message() ), array( 'status' => 502 ) );
 		}
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( empty( $data['access_token'] ) ) {
-			$msg = $data['error_description'] ?? 'Authentication failed — check the Client ID, Secret and Sandbox/Live mode.';
+			$msg = $data['error_description'] ?? __( 'Authentication failed — check the Client ID, Secret and Sandbox/Live mode.', 'chronoforge-booking' );
 			return new WP_Error( 'cf_paypal_auth', 'PayPal: ' . $msg, array( 'status' => 502 ) );
 		}
 
@@ -1562,7 +1500,7 @@ class CF_Payments {
 
 		$response = wp_remote_request( self::paypal_api_base() . $path, $args );
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'cf_paypal_http', 'Could not reach PayPal: ' . $response->get_error_message(), array( 'status' => 502 ) );
+			return new WP_Error( 'cf_paypal_http', sprintf( /* translators: %s: error message. */ __( 'Could not reach PayPal: %s', 'chronoforge-booking' ), $response->get_error_message() ), array( 'status' => 502 ) );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
@@ -1576,7 +1514,7 @@ class CF_Payments {
 			if ( is_array( $data ) && ! empty( $data['details'][0]['issue'] ) ) {
 				$issue = ' [' . $data['details'][0]['issue'] . ']';
 			}
-			$msg = is_array( $data ) && ! empty( $data['message'] ) ? $data['message'] : 'Unexpected response (HTTP ' . $code . ').';
+			$msg = is_array( $data ) && ! empty( $data['message'] ) ? $data['message'] : sprintf( /* translators: %d: HTTP status code. */ __( 'Unexpected response (HTTP %d).', 'chronoforge-booking' ), $code );
 			return new WP_Error( 'cf_paypal_api', 'PayPal: ' . $msg . $issue, array( 'status' => 502 ) );
 		}
 		return is_array( $data ) ? $data : array();

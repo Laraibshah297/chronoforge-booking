@@ -30,7 +30,7 @@ class CF_Notifications {
 	public static function add_cron_schedules( $schedules ) {
 		$schedules['chronoforge_five_minutes'] = array(
 			'interval' => 5 * MINUTE_IN_SECONDS,
-			'display'  => 'Every 5 minutes (ChronoForge)',
+			'display'  => __( 'Every 5 minutes (ChronoForge)', 'chronoforge-booking' ),
 		);
 		return $schedules;
 	}
@@ -84,8 +84,10 @@ class CF_Notifications {
 	 */
 	public static function generate_ics( $appt, $service_name, $staff_name = '', $location_str = '' ) {
 		$uid     = $appt['booking_code'] . '@' . wp_parse_url( home_url(), PHP_URL_HOST );
-		$summary = $service_name . ( $staff_name ? ' with ' . $staff_name : '' );
-		$desc    = 'Booking Code: ' . $appt['booking_code'];
+		/* translators: 1: service name, 2: staff name. */
+		$summary = $staff_name ? sprintf( __( '%1$s with %2$s', 'chronoforge-booking' ), $service_name, $staff_name ) : $service_name;
+		/* translators: %s: booking code. */
+		$desc = sprintf( __( 'Booking code: %s', 'chronoforge-booking' ), $appt['booking_code'] );
 
 		$lines = array(
 			'BEGIN:VCALENDAR',
@@ -130,7 +132,8 @@ class CF_Notifications {
 	 */
 	public static function get_calendar_links( $appt, $service_name, $staff_name = '', $location_str = '' ) {
 		$title   = $service_name . ( $staff_name ? ' — ' . $staff_name : '' );
-		$details = 'Booking Reference: ' . $appt['booking_code'];
+		/* translators: %s: booking code. */
+		$details = sprintf( __( 'Booking code: %s', 'chronoforge-booking' ), $appt['booking_code'] );
 
 		$gcal = add_query_arg(
 			array(
@@ -183,41 +186,106 @@ class CF_Notifications {
 	 * @return string
 	 */
 	private static function money( $amount ) {
-		$s = CF_DB::get_settings();
-		return $s['currency_symbol'] . number_format( (float) $amount, 2 );
+		return CF_Emails::money( $amount );
 	}
 
 	/**
-	 * Send an email to a customer/admin. Filterable for HTML templates.
+	 * Human label for a payment method id.
 	 *
-	 * @param string $to      Recipient.
-	 * @param string $subject Subject.
-	 * @param string $body    Plain text body.
-	 * @param string $type    Template type.
-	 * @param array  $context Context.
-	 * @return bool
+	 * @param string $method Gateway id.
+	 * @return string
 	 */
-	private static function mail( $to, $subject, $body, $type, $context = array() ) {
-		if ( ! is_email( $to ) ) {
-			return false;
+	public static function payment_method_label( $method ) {
+		$gateway = CF_Gateways::get( (string) $method );
+		if ( $gateway ) {
+			return $gateway->get_title();
 		}
-		$s       = CF_DB::get_settings();
-		$headers = array();
-		if ( is_email( $s['business_email'] ) ) {
-			$headers[] = 'Reply-To: ' . $s['business_name'] . ' <' . $s['business_email'] . '>';
-		}
-		$mail = apply_filters(
-			'chronoforge_email',
-			array(
-				'to'      => $to,
-				'subject' => $subject,
-				'body'    => $body,
-				'headers' => $headers,
-			),
-			$type,
-			$context
+		return 'free' === $method ? __( 'Free', 'chronoforge-booking' ) : (string) $method;
+	}
+
+	/**
+	 * Placeholder values for an appointment email.
+	 *
+	 * @param array $appt Appointment row from CF_Bookings::get_by_id().
+	 * @return array
+	 */
+	public static function appointment_vars( $appt ) {
+		$time     = CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $appt['start_time'] ) );
+		$end      = CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $appt['end_time'] ) );
+		$date     = mysql2date( get_option( 'date_format' ), $appt['booking_date'] );
+		$balance  = max( 0, (float) $appt['total_amount'] - (float) $appt['paid_amount'] );
+		$location = trim( (string) ( $appt['location_name'] ?? '' ) . ( ! empty( $appt['location_address'] ) ? ', ' . $appt['location_address'] : '' ), ', ' );
+		$meeting  = ( ! empty( $appt['is_virtual'] ) && ! empty( $appt['meeting_url'] ) ) ? $appt['meeting_url'] : '';
+		$manage   = self::manage_url( $appt['manage_token'] );
+		$method   = self::payment_method_label( $appt['payment_method'] );
+
+		$details = array(
+			__( 'Booking code', 'chronoforge-booking' ) => $appt['booking_code'],
+			__( 'Service', 'chronoforge-booking' )      => $appt['service_name'],
+			__( 'Specialist', 'chronoforge-booking' )   => $appt['employee_name'],
+			__( 'Date', 'chronoforge-booking' )         => $date,
+			__( 'Time', 'chronoforge-booking' )         => $time . ' – ' . $end,
+			__( 'Location', 'chronoforge-booking' )     => $location,
+			__( 'Join online', 'chronoforge-booking' )  => $meeting,
+			__( 'Total', 'chronoforge-booking' )        => self::money( $appt['total_amount'] ),
+			__( 'Paid', 'chronoforge-booking' )         => self::money( $appt['paid_amount'] ),
+			__( 'Balance due', 'chronoforge-booking' )  => $balance > 0 ? self::money( $balance ) : '',
 		);
-		return wp_mail( $mail['to'], $mail['subject'], $mail['body'], $mail['headers'] );
+		$details_text = '';
+		foreach ( $details as $label => $value ) {
+			if ( '' !== (string) $value ) {
+				$details_text .= $label . ': ' . $value . "\n";
+			}
+		}
+
+		$instructions = CF_Gateways::payment_instructions( (string) $appt['payment_method'], $appt['booking_code'], $balance );
+
+		return array(
+			'first_name'                => $appt['first_name'],
+			'customer_name'             => trim( $appt['first_name'] . ' ' . $appt['last_name'] ),
+			'customer_email'            => $appt['customer_email'],
+			'customer_phone'            => $appt['customer_phone'],
+			'booking_code'              => $appt['booking_code'],
+			'service'                   => $appt['service_name'],
+			'employee'                  => $appt['employee_name'],
+			'date'                      => $date,
+			'time'                      => $time,
+			'end_time'                  => $end,
+			'duration'                  => (int) $appt['duration'],
+			'location'                  => $location,
+			'meeting_url'               => $meeting,
+			'total'                     => self::money( $appt['total_amount'] ),
+			'paid'                      => self::money( $appt['paid_amount'] ),
+			'balance'                   => self::money( $balance ),
+			'payment_method'            => $method,
+			'payment_instructions'      => $instructions,
+			'manage_url'                => $manage,
+			'manage_button'             => $manage ? $manage : sprintf(
+				/* translators: %s: booking code. */
+				__( 'To reschedule or cancel, use your booking code %s and this email address on our website.', 'chronoforge-booking' ),
+				$appt['booking_code']
+			),
+			'manage_button_html'        => $manage
+				? CF_Emails::button( $manage, __( 'Reschedule or cancel', 'chronoforge-booking' ) )
+				: esc_html(
+					sprintf(
+						/* translators: %s: booking code. */
+						__( 'To reschedule or cancel, use your booking code %s and this email address on our website.', 'chronoforge-booking' ),
+						$appt['booking_code']
+					)
+				),
+			'booking_details'           => trim( $details_text ),
+			'booking_details_html'      => CF_Emails::details_table( $details ),
+			'payment_instructions_html' => '' !== $instructions ? '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 14px;">' . nl2br( esc_html( $instructions ) ) . '</div>' : '',
+			'booking_state'             => ( 'pending' === $appt['status'] ) ? __( 'awaiting online payment', 'chronoforge-booking' ) : __( 'confirmed', 'chronoforge-booking' ),
+			'refund_note'               => (float) $appt['paid_amount'] > 0
+				? sprintf(
+					/* translators: %s: amount paid. */
+					__( 'You paid %s. Any refund will be processed according to our cancellation policy.', 'chronoforge-booking' ),
+					self::money( $appt['paid_amount'] )
+				)
+				: '',
+		);
 	}
 
 	/**
@@ -231,44 +299,11 @@ class CF_Notifications {
 		if ( ! $appt || empty( $appt['customer_email'] ) ) {
 			return;
 		}
+		$type     = in_array( $type, array( 'confirmed', 'rescheduled', 'reminder' ), true ) ? $type : 'confirmed';
+		$location = trim( (string) ( $appt['location_name'] ?? '' ) . ( ! empty( $appt['location_address'] ) ? ', ' . $appt['location_address'] : '' ), ', ' );
+		$ics      = self::generate_ics( $appt, $appt['service_name'], $appt['employee_name'], $location );
 
-		$s        = CF_DB::get_settings();
-		$titles   = array(
-			'confirmed'   => 'Booking Confirmed',
-			'rescheduled' => 'Booking Rescheduled',
-			'reminder'    => 'Reminder: Your Appointment Tomorrow',
-		);
-		$headline = $titles[ $type ] ?? $titles['confirmed'];
-		$subject  = sprintf( '[%s] %s — %s (%s)', $s['business_name'], $headline, $appt['service_name'], $appt['booking_code'] );
-		$time     = CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $appt['start_time'] ) );
-		$balance  = max( 0, (float) $appt['total_amount'] - (float) $appt['paid_amount'] );
-
-		$body  = "Hello {$appt['first_name']},\n\n";
-		$body .= ( 'reminder' === $type ) ? "This is a friendly reminder of your upcoming appointment.\n\n" : "Your appointment with {$s['business_name']} is {$type}.\n\n";
-		$body .= "Booking Code: {$appt['booking_code']}\n";
-		$body .= "Service: {$appt['service_name']}\n";
-		$body .= "Specialist: {$appt['employee_name']}\n";
-		$body .= 'Date: ' . mysql2date( get_option( 'date_format' ), $appt['booking_date'] ) . "\n";
-		$body .= "Time: {$time}\n";
-		if ( ! empty( $appt['location_name'] ) ) {
-			$body .= "Location: {$appt['location_name']}" . ( $appt['location_address'] ? ", {$appt['location_address']}" : '' ) . "\n";
-		}
-		if ( ! empty( $appt['is_virtual'] ) && ! empty( $appt['meeting_url'] ) ) {
-			$body .= "Join online: {$appt['meeting_url']}\n";
-		}
-		$body .= "\nTotal: " . self::money( $appt['total_amount'] ) . "\n";
-		$body .= 'Paid: ' . self::money( $appt['paid_amount'] ) . "\n";
-		if ( $balance > 0 ) {
-			$body .= 'Balance due at appointment: ' . self::money( $balance ) . "\n";
-		}
-
-		$manage = self::manage_url( $appt['manage_token'] );
-		$body  .= $manage
-			? "\nNeed to reschedule or cancel? {$manage}\n"
-			: "\nTo reschedule or cancel, use your booking code {$appt['booking_code']} and this email address on our website.\n";
-		$body  .= "\nThank you,\n{$s['business_name']}";
-
-		self::mail( $appt['customer_email'], $subject, $body, 'booking_' . $type, $appt );
+		CF_Emails::send( $appt['customer_email'], 'customer_' . $type, self::appointment_vars( $appt ), $appt, array( $appt['booking_code'] . '.ics' => $ics ) );
 
 		if ( 'reminder' !== $type ) {
 			self::dispatch_webhook( 'booking.' . $type, CF_Bookings::summary( $appt ) );
@@ -285,17 +320,12 @@ class CF_Notifications {
 		if ( ! $appt ) {
 			return;
 		}
-		$s       = CF_DB::get_settings();
-		$subject = sprintf( '[%s] Booking Cancelled — %s (%s)', $s['business_name'], $appt['service_name'], $appt['booking_code'] );
-		$body    = "Hello {$appt['first_name']},\n\nYour appointment {$appt['booking_code']} ({$appt['service_name']} on {$appt['booking_date']}) has been cancelled.\n";
-		if ( (float) $appt['paid_amount'] > 0 ) {
-			$body .= "\nYou paid " . self::money( $appt['paid_amount'] ) . ". Any refund will be processed according to our cancellation policy.\n";
-		}
-		$body .= "\n— {$s['business_name']}";
-		self::mail( $appt['customer_email'], $subject, $body, 'booking_cancelled', $appt );
+		$s    = CF_DB::get_settings();
+		$vars = self::appointment_vars( $appt );
+		CF_Emails::send( $appt['customer_email'], 'customer_cancelled', $vars, $appt );
 
 		if ( ! empty( $s['admin_notifications'] ) ) {
-			self::mail( $s['business_email'], sprintf( '[%s] Cancelled: %s', $s['business_name'], $appt['booking_code'] ), "Booking {$appt['booking_code']} for {$appt['first_name']} {$appt['last_name']} on {$appt['booking_date']} was cancelled.", 'admin_cancelled', $appt );
+			CF_Emails::send( $s['business_email'], 'admin_cancelled', $vars, $appt );
 		}
 		self::dispatch_webhook( 'booking.cancelled', CF_Bookings::summary( $appt ) );
 	}
@@ -314,23 +344,7 @@ class CF_Notifications {
 		if ( ! $appt ) {
 			return;
 		}
-		$state = ( 'pending' === $appt['status'] ) ? 'awaiting online payment' : 'confirmed';
-		$body  = sprintf(
-			"New booking %s (%s)\n\nCustomer: %s %s <%s> %s\nService: %s\nSpecialist: %s\nDate: %s %s\nTotal: %s via %s",
-			$appt['booking_code'],
-			$state,
-			$appt['first_name'],
-			$appt['last_name'],
-			$appt['customer_email'],
-			$appt['customer_phone'],
-			$appt['service_name'],
-			$appt['employee_name'],
-			$appt['booking_date'],
-			substr( $appt['start_time'], 0, 5 ),
-			self::money( $appt['total_amount'] ),
-			$appt['payment_method']
-		);
-		self::mail( $s['business_email'], sprintf( '[%s] New booking %s', $s['business_name'], $appt['booking_code'] ), $body, 'admin_new_booking', $appt );
+		CF_Emails::send( $s['business_email'], 'admin_new_booking', self::appointment_vars( $appt ), $appt );
 	}
 
 	/**
@@ -341,14 +355,17 @@ class CF_Notifications {
 	 * @param float      $amount  Amount received.
 	 */
 	public static function notify_admin_payment_needs_review( $booking, $payment, $amount ) {
-		$s    = CF_DB::get_settings();
-		$ref  = $booking['booking_code'] ?? $booking['ticket_code'] ?? '';
-		$body = sprintf(
-			"A payment of %s was received for %s after its reservation had expired and the slot/seats were taken by someone else.\n\nPlease contact the customer to rebook, or refund the payment from ChronoForge → Coupons & Payments.",
-			self::money( $amount ),
-			$ref
+		$s   = CF_DB::get_settings();
+		$ref = $booking['booking_code'] ?? $booking['ticket_code'] ?? '';
+		CF_Emails::send(
+			$s['business_email'],
+			'admin_payment_review',
+			array(
+				'booking_code' => $ref,
+				'amount'       => self::money( $amount ),
+			),
+			$booking
 		);
-		self::mail( $s['business_email'], sprintf( '[%s] Action needed: payment for expired booking %s', $s['business_name'], $ref ), $body, 'admin_payment_review', $booking );
 	}
 
 	/**
@@ -364,23 +381,36 @@ class CF_Notifications {
 		if ( ! $b ) {
 			return;
 		}
-		$s       = CF_DB::get_settings();
-		$subject = sprintf( '[%s] Your ticket for %s (%s)', $s['business_name'], $b['title'], $b['ticket_code'] );
-		$body    = sprintf(
-			"Hello %s,\n\nYou're booked!\n\nEvent: %s\nDate: %s\nTime: %s – %s\nTickets: %d\nTicket code: %s\nTotal: %s (%s)\n\nSee you there,\n%s",
-			$b['attendee_name'],
-			$b['title'],
-			mysql2date( get_option( 'date_format' ), $b['event_date'] ),
-			substr( $b['start_time'], 0, 5 ),
-			substr( $b['end_time'], 0, 5 ),
-			(int) $b['tickets'],
-			$b['ticket_code'],
-			self::money( $b['total_amount'] ),
-			'paid' === $b['payment_status'] ? 'paid' : 'pay at the door',
-			$s['business_name']
+		$due          = max( 0, (float) $b['total_amount'] - (float) $b['paid_amount'] );
+		$instructions = CF_Gateways::payment_instructions( (string) $b['payment_method'], $b['ticket_code'], $due );
+		CF_Emails::send(
+			$b['attendee_email'],
+			'event_ticket',
+			array(
+				'customer_name'             => $b['attendee_name'],
+				'first_name'                => $b['attendee_name'],
+				'event'                     => $b['title'],
+				'date'                      => mysql2date( get_option( 'date_format' ), $b['event_date'] ),
+				'time'                      => CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $b['start_time'] ) ),
+				'end_time'                  => CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $b['end_time'] ) ),
+				'tickets'                   => (int) $b['tickets'],
+				'ticket_code'               => $b['ticket_code'],
+				'booking_code'              => $b['ticket_code'],
+				'total'                     => self::money( $b['total_amount'] ),
+				'payment_state'             => 'paid' === $b['payment_status'] ? __( 'paid', 'chronoforge-booking' ) : __( 'pay at the door', 'chronoforge-booking' ),
+				'payment_instructions'      => $instructions,
+				'payment_instructions_html' => '' !== $instructions ? '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px 14px;">' . nl2br( esc_html( $instructions ) ) . '</div>' : '',
+			),
+			$b
 		);
-		self::mail( $b['attendee_email'], $subject, $body, 'event_ticket', $b );
-		self::dispatch_webhook( 'event.booked', array( 'ticket_code' => $b['ticket_code'], 'event_id' => (int) $b['event_id'], 'tickets' => (int) $b['tickets'] ) );
+		self::dispatch_webhook(
+			'event.booked',
+			array(
+				'ticket_code' => $b['ticket_code'],
+				'event_id'    => (int) $b['event_id'],
+				'tickets'     => (int) $b['tickets'],
+			)
+		);
 	}
 
 	/**
@@ -415,23 +445,23 @@ class CF_Notifications {
 			return 0;
 		}
 
-		$settings = CF_DB::get_settings();
 		$notified = 0;
-		$label    = $freed_time ? CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $freed_time ) ) : 'A time slot';
+		$label    = $freed_time ? CF_Availability::minutes_to_label( CF_Availability::time_to_minutes( $freed_time ) ) : __( 'A time slot', 'chronoforge-booking' );
 
 		foreach ( $waiting as $row ) {
-			$subject = sprintf( '[%s] A Spot Just Opened for %s on %s!', $settings['business_name'], $row['service_name'], $date );
-			$msg     = sprintf(
-				"Hello %s,\n\nGood news! %s just opened up for %s on %s.\nVisit %s now to claim it before it fills up!\n\n— %s",
-				$row['customer_name'],
-				$label,
-				$row['service_name'],
-				$date,
-				home_url( '/' ),
-				$settings['business_name']
+			CF_Emails::send(
+				$row['customer_email'],
+				'waitlist',
+				array(
+					'customer_name' => $row['customer_name'],
+					'first_name'    => $row['customer_name'],
+					'service'       => $row['service_name'],
+					'date'          => mysql2date( get_option( 'date_format' ), $date ),
+					'time'          => $label,
+					'booking_url'   => home_url( '/' ),
+				),
+				$row
 			);
-
-			self::mail( $row['customer_email'], $subject, $msg, 'waitlist', $row );
 
 			$wpdb->update(
 				$t_waitlist,

@@ -31,32 +31,32 @@ class CF_Events {
 		$return_url = esc_url_raw( (string) ( $params['return_url'] ?? '' ) );
 
 		if ( '' === $name || ! is_email( $email ) ) {
-			return new WP_Error( 'cf_event_fields', 'Please enter the attendee name and a valid email address.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_event_fields', __( 'Please enter the attendee name and a valid email address.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$t_ev  = CF_DB::table( 'events' );
 		$event = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t_ev} WHERE id = %d", $event_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! $event ) {
-			return new WP_Error( 'cf_event_not_found', 'Event not found.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_event_not_found', __( 'Event not found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 		if ( ! in_array( $event['status'], array( 'open', 'sold_out' ), true ) || $event['event_date'] < current_time( 'Y-m-d' ) ) {
-			return new WP_Error( 'cf_event_closed', 'Bookings for this event are closed.', array( 'status' => 409 ) );
+			return new WP_Error( 'cf_event_closed', __( 'Bookings for this event are closed.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 		}
 
 		$total = round( (float) $event['price'] * $tickets, 2 );
 		if ( $total <= 0 ) {
 			$gateway = 'free';
-		} elseif ( ! in_array( $gateway, array( 'stripe', 'paypal', 'onsite' ), true ) || ! CF_Payments::is_gateway_ready( $gateway ) ) {
-			return new WP_Error( 'cf_gateway_unavailable', 'The selected payment method is not available.', array( 'status' => 400 ) );
+		} elseif ( ! CF_Gateways::is_ready( $gateway ) ) {
+			return new WP_Error( 'cf_gateway_unavailable', __( 'The selected payment method is not available.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
-		$online = in_array( $gateway, array( 'stripe', 'paypal' ), true );
+		$online = CF_Gateways::is_online( $gateway );
 
 		// Atomic seat reservation — never oversells, even under concurrent requests.
 		$reserved = $wpdb->query(
 			$wpdb->prepare( "UPDATE {$t_ev} SET booked_count = booked_count + %d WHERE id = %d AND booked_count + %d <= max_capacity", $tickets, $event_id, $tickets ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 		if ( ! $reserved ) {
-			return new WP_Error( 'cf_event_full', 'Not enough remaining seats for this event. Please join the waitlist.', array( 'status' => 409 ) );
+			return new WP_Error( 'cf_event_full', __( 'Not enough remaining seats for this event. Please join the waitlist.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 		}
 		self::sync_event_status( $event_id );
 
@@ -89,6 +89,9 @@ class CF_Events {
 			'mode'    => 'free' === $gateway ? 'free' : 'onsite',
 			'gateway' => $gateway,
 		);
+		if ( 'free' !== $gateway && ! $online ) {
+			$payment_session['instructions'] = CF_Gateways::payment_instructions( $gateway, $ticket_code, $total );
+		}
 
 		if ( $online ) {
 			$wpdb->insert(
@@ -109,7 +112,7 @@ class CF_Events {
 			$session    = CF_Payments::start_checkout( $payment_id, $return_url );
 			if ( is_wp_error( $session ) ) {
 				self::release_booking( $booking_id, 'cancelled' );
-				return new WP_Error( 'cf_checkout_failed', 'We could not start the online payment: ' . $session->get_error_message(), array( 'status' => 502 ) );
+				return new WP_Error( 'cf_checkout_failed', sprintf( /* translators: %s: gateway error message. */ __( 'We could not start the online payment: %s', 'chronoforge-booking' ), $session->get_error_message() ), array( 'status' => 502 ) );
 			}
 			$payment_session = $session;
 		} else {
@@ -209,6 +212,7 @@ class CF_Events {
 			'status'          => $b['status'],
 			'payment_status'  => $b['payment_status'],
 			'payment_method'  => $b['payment_method'],
+			'payment_instructions' => CF_Gateways::payment_instructions( (string) $b['payment_method'], (string) $b['ticket_code'], 'confirmed' === $b['status'] ? max( 0, round( (float) $b['total_amount'] - (float) $b['paid_amount'], 2 ) ) : 0 ),
 			'hold_expires_at' => $b['hold_expires_at'] ? mysql2date( 'c', $b['hold_expires_at'] . ' +0000' ) : null,
 		);
 	}

@@ -1,26 +1,34 @@
 <?php
 /**
- * Plugin Name:       ChronoForge Booking — Enterprise Appointments, Events & Elementor Scheduler
+ * Plugin Name:       ChronoForge Booking
  * Plugin URI:        https://github.com/Laraibshah297/chronoforge-booking
- * Description:       Outclasses Amelia Elite & Calendly Teams. 100% Free, self-hosted WordPress appointment & event booking engine with native Elementor widgets, split-pane booking wizard, service catalog, customer/staff portals, smart waitlists, and direct Stripe & PayPal REST API checkout.
- * Version:           1.1.0
+ * Description:       Appointment and event booking for WordPress: step-by-step booking wizard, service catalog, events and tickets, customer and staff portals, waitlists, Elementor widgets, and Stripe, PayPal and offline payments.
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Laraib Shahzad
  * Author URI:        https://laraibshahzad.com
  * License:           GPL-2.0-or-later
  * Text Domain:       chronoforge-booking
+ * Domain Path:       /languages
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CHRONOFORGE_VERSION', '1.1.0' );
+define( 'CHRONOFORGE_VERSION', '1.2.0' );
+define( 'CHRONOFORGE_FILE', __FILE__ );
 define( 'CHRONOFORGE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CHRONOFORGE_URL', plugin_dir_url( __FILE__ ) );
 
 require_once CHRONOFORGE_PATH . 'includes/class-cf-db.php';
+require_once CHRONOFORGE_PATH . 'includes/class-cf-roles.php';
+require_once CHRONOFORGE_PATH . 'includes/class-cf-demo.php';
+require_once CHRONOFORGE_PATH . 'includes/class-cf-security.php';
+require_once CHRONOFORGE_PATH . 'includes/class-cf-emails.php';
+require_once CHRONOFORGE_PATH . 'includes/gateways/class-cf-gateway.php';
+require_once CHRONOFORGE_PATH . 'includes/gateways/class-cf-gateways.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-availability.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-payments.php';
 require_once CHRONOFORGE_PATH . 'includes/class-cf-notifications.php';
@@ -63,6 +71,7 @@ final class ChronoForge_Booking {
 		register_deactivation_hook( __FILE__, array( $this, 'deactivate' ) );
 
 		add_action( 'plugins_loaded', array( 'CF_DB', 'maybe_upgrade' ) );
+		add_action( 'init', array( $this, 'load_textdomain' ), 1 );
 		add_action( 'init', array( $this, 'init' ) );
 		add_action( 'rest_api_init', array( 'CF_REST', 'register_routes' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_public_assets' ) );
@@ -75,7 +84,15 @@ final class ChronoForge_Booking {
 	 */
 	public function activate() {
 		CF_DB::install();
+		CF_Roles::install();
 		CF_Notifications::schedule_cron();
+	}
+
+	/**
+	 * Load translations from /languages (and from wp-content/languages/plugins).
+	 */
+	public function load_textdomain() {
+		load_plugin_textdomain( 'chronoforge-booking', false, dirname( plugin_basename( CHRONOFORGE_FILE ) ) . '/languages' );
 	}
 
 	/**

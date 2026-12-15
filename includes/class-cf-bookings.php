@@ -162,26 +162,26 @@ class CF_Bookings {
 		$notes = sanitize_textarea_field( (string) ( $cin['notes'] ?? '' ) );
 
 		if ( ! $service_id || '' === $booking_date || '' === $start_time || '' === $customer['first_name'] ) {
-			return new WP_Error( 'cf_missing_fields', 'Please complete all required service, date, time, and customer fields.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_missing_fields', __( 'Please complete all required service, date, time, and customer fields.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 		if ( ! is_email( $customer['email'] ) ) {
-			return new WP_Error( 'cf_invalid_email', 'Please enter a valid email address.', array( 'status' => 400 ) );
+			return new WP_Error( 'cf_invalid_email', __( 'Please enter a valid email address.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
 
 		$t_services = CF_DB::table( 'services' );
 		$service    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t_services} WHERE id = %d AND status = 'active'", $service_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! $service ) {
-			return new WP_Error( 'cf_invalid_service', 'Selected service could not be found.', array( 'status' => 404 ) );
+			return new WP_Error( 'cf_invalid_service', __( 'Selected service could not be found.', 'chronoforge-booking' ), array( 'status' => 404 ) );
 		}
 		if ( $persons > (int) $service['max_capacity'] ) {
-			return new WP_Error( 'cf_capacity', sprintf( 'This service allows at most %d people per booking.', (int) $service['max_capacity'] ), array( 'status' => 400 ) );
+			return new WP_Error( 'cf_capacity', sprintf( /* translators: %d: maximum number of people. */ __( 'This service allows at most %d people per booking.', 'chronoforge-booking' ), (int) $service['max_capacity'] ), array( 'status' => 400 ) );
 		}
 
 		// Required custom fields.
 		$field_defs = json_decode( (string) $service['custom_fields_json'], true );
 		foreach ( (array) $field_defs as $def ) {
 			if ( ! empty( $def['required'] ) && ! empty( $def['id'] ) && '' === trim( (string) ( $custom_fields[ sanitize_key( $def['id'] ) ] ?? '' ) ) && ! $is_admin ) {
-				return new WP_Error( 'cf_custom_field_required', sprintf( '"%s" is required.', $def['label'] ?? $def['id'] ), array( 'status' => 400 ) );
+				return new WP_Error( 'cf_custom_field_required', sprintf( /* translators: %s: field label. */ __( '"%s" is required.', 'chronoforge-booking' ), $def['label'] ?? $def['id'] ), array( 'status' => 400 ) );
 			}
 		}
 
@@ -197,20 +197,20 @@ class CF_Bookings {
 			$gateway = 'onsite';
 		} elseif ( $pricing['due_now'] <= 0 ) {
 			$gateway = 'free';
-		} elseif ( ! in_array( $gateway, array( 'stripe', 'paypal', 'onsite' ), true ) || ! CF_Payments::is_gateway_ready( $gateway ) ) {
-			return new WP_Error( 'cf_gateway_unavailable', 'The selected payment method is not available.', array( 'status' => 400 ) );
+		} elseif ( ! CF_Gateways::is_ready( $gateway ) ) {
+			return new WP_Error( 'cf_gateway_unavailable', __( 'The selected payment method is not available.', 'chronoforge-booking' ), array( 'status' => 400 ) );
 		}
-		$needs_online_payment = in_array( $gateway, array( 'stripe', 'paypal' ), true );
+		$needs_online_payment = CF_Gateways::is_online( $gateway );
 
 		if ( ! self::acquire_lock() ) {
-			return new WP_Error( 'cf_busy', 'We are processing many bookings right now. Please try again.', array( 'status' => 503 ) );
+			return new WP_Error( 'cf_busy', __( 'We are processing many bookings right now. Please try again.', 'chronoforge-booking' ), array( 'status' => 503 ) );
 		}
 
 		try {
-			$avail = CF_Availability::get_available_slots( $service_id, $booking_date, $employee_id, $extras, $persons );
+			$avail = CF_Availability::get_available_slots( $service_id, $booking_date, $employee_id, $extras, $persons, 0, ! $is_admin );
 			$slot  = self::match_slot( $avail, $start_time );
 			if ( ! $slot ) {
-				return new WP_Error( 'cf_slot_taken', 'That time slot was just booked or is no longer available. Please pick another time.', array( 'status' => 409 ) );
+				return new WP_Error( 'cf_slot_taken', __( 'That time slot was just booked or is no longer available. Please pick another time.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 			}
 
 			$resolved_emp_id = (int) $slot['employee_id'];
@@ -235,7 +235,7 @@ class CF_Bookings {
 				for ( $i = 1; $i < $count; $i++ ) {
 					$offset    = ( 'biweekly' === $freq ) ? '+' . ( $i * 14 ) . ' days' : ( ( 'monthly' === $freq ) ? '+' . $i . ' months' : '+' . ( $i * 7 ) . ' days' );
 					$next_date = gmdate( 'Y-m-d', strtotime( $booking_date . ' ' . $offset ) );
-					$next      = self::match_slot( CF_Availability::get_available_slots( $service_id, $next_date, $resolved_emp_id, $extras, $persons ), $start_sql );
+					$next      = self::match_slot( CF_Availability::get_available_slots( $service_id, $next_date, $resolved_emp_id, $extras, $persons, 0, false ), $start_sql );
 					if ( $next ) {
 						$recurring_dates[] = $next_date;
 					} else {
@@ -284,7 +284,7 @@ class CF_Bookings {
 			);
 			$appointment_id = (int) $wpdb->insert_id;
 			if ( ! $appointment_id ) {
-				return new WP_Error( 'cf_db_error', 'Could not save the booking. Please try again.', array( 'status' => 500 ) );
+				return new WP_Error( 'cf_db_error', __( 'Could not save the booking. Please try again.', 'chronoforge-booking' ), array( 'status' => 500 ) );
 			}
 
 			// Later occurrences of a recurring series are paid at the venue.
@@ -317,6 +317,9 @@ class CF_Bookings {
 			'mode'    => ( 'free' === $gateway ) ? 'free' : 'onsite',
 			'gateway' => $gateway,
 		);
+		if ( 'free' !== $gateway && ! $needs_online_payment ) {
+			$payment_session['instructions'] = CF_Gateways::payment_instructions( $gateway, $booking_code, $pricing['total_amount'] );
+		}
 
 		if ( $needs_online_payment ) {
 			$wpdb->insert(
@@ -338,7 +341,7 @@ class CF_Bookings {
 			if ( is_wp_error( $session ) ) {
 				// Do not keep a slot locked for a checkout that never opened.
 				CF_Payments::cancel_pending_payment( CF_Payments::get_payment( $payment_id ) );
-				return new WP_Error( 'cf_checkout_failed', 'We could not start the online payment: ' . $session->get_error_message() . ' Please try another payment method.', array( 'status' => 502 ) );
+				return new WP_Error( 'cf_checkout_failed', sprintf( /* translators: %s: gateway error message. */ __( 'We could not start the online payment: %s Please try another payment method.', 'chronoforge-booking' ), $session->get_error_message() ), array( 'status' => 502 ) );
 			}
 			$payment_session = $session;
 		} else {
@@ -480,6 +483,7 @@ class CF_Bookings {
 			'paid_amount'     => (float) $a['paid_amount'],
 			'balance_due'     => max( 0, round( (float) $a['total_amount'] - (float) $a['paid_amount'], 2 ) ),
 			'payment_due'     => self::pending_payment_amount( $a ),
+			'payment_instructions' => CF_Gateways::payment_instructions( (string) $a['payment_method'], (string) $a['booking_code'], max( 0, round( (float) $a['total_amount'] - (float) $a['paid_amount'], 2 ) ) ),
 			'hold_expires_at' => $a['hold_expires_at'] ? mysql2date( 'c', $a['hold_expires_at'] . ' +0000' ) : null,
 			'can_modify'      => self::can_modify( $a ),
 			'notice_hours'    => (int) $hours,
@@ -543,8 +547,8 @@ class CF_Bookings {
 			'success'           => true,
 			'status'            => 'cancelled',
 			'waitlist_notified' => $notified,
-			'refund_note'       => (float) $appt['paid_amount'] > 0 ? 'Your payment will be refunded according to our cancellation policy.' : '',
-			'message'           => 'Your appointment has been cancelled.',
+			'refund_note'       => (float) $appt['paid_amount'] > 0 ? __( 'Your payment will be refunded according to our cancellation policy.', 'chronoforge-booking' ) : '',
+			'message'           => __( 'Your appointment has been cancelled.', 'chronoforge-booking' ),
 		);
 	}
 
@@ -561,13 +565,13 @@ class CF_Bookings {
 
 		$extras = json_decode( (string) $appt['extras_json'], true );
 		if ( ! self::acquire_lock() ) {
-			return new WP_Error( 'cf_busy', 'Please try again.', array( 'status' => 503 ) );
+			return new WP_Error( 'cf_busy', __( 'Please try again.', 'chronoforge-booking' ), array( 'status' => 503 ) );
 		}
 		try {
 			$avail   = CF_Availability::get_available_slots( (int) $appt['service_id'], $new_date, (int) $appt['employee_id'], is_array( $extras ) ? $extras : array(), (int) $appt['persons'], (int) $appt['id'] );
 			$matched = self::match_slot( $avail, $new_time );
 			if ( ! $matched ) {
-				return new WP_Error( 'cf_slot_unavailable', 'The requested new time slot is not available.', array( 'status' => 409 ) );
+				return new WP_Error( 'cf_slot_unavailable', __( 'The requested new time slot is not available.', 'chronoforge-booking' ), array( 'status' => 409 ) );
 			}
 			$wpdb->update(
 				CF_DB::table( 'appointments' ),
@@ -590,7 +594,7 @@ class CF_Bookings {
 			'success'  => true,
 			'new_date' => $new_date,
 			'new_time' => $matched['label'],
-			'message'  => sprintf( 'Appointment rescheduled to %s at %s.', $new_date, $matched['label'] ),
+			'message'  => sprintf( /* translators: 1: date, 2: time. */ __( 'Appointment rescheduled to %1$s at %2$s.', 'chronoforge-booking' ), $new_date, $matched['label'] ),
 		);
 	}
 }
