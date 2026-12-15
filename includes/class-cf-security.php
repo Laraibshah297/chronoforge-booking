@@ -58,6 +58,23 @@ class CF_Security {
 	 * @return true|WP_Error
 	 */
 	public static function hit( $bucket ) {
+		// WordPress may run a route's permission callback more than once per request
+		// (e.g. again for the Allow header), so count each request only once.
+		static $decided = array();
+		if ( isset( $decided[ $bucket ] ) ) {
+			return $decided[ $bucket ];
+		}
+		$decided[ $bucket ] = self::count_hit( $bucket );
+		return $decided[ $bucket ];
+	}
+
+	/**
+	 * Increment the counter for a bucket.
+	 *
+	 * @param string $bucket Bucket name.
+	 * @return true|WP_Error
+	 */
+	private static function count_hit( $bucket ) {
 		if ( CF_Roles::can_manage() ) {
 			return true; // Staff working in the back office are never throttled.
 		}

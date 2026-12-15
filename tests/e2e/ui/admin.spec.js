@@ -93,3 +93,72 @@ test.describe('Admin dashboard (browser)', () => {
 		expect(errors).toEqual([]);
 	});
 });
+
+test.describe('Admin setup screens (browser)', () => {
+	test.beforeEach(async ({ page }) => {
+		await loginAsAdmin(page);
+	});
+
+	test('staff schedule editor, time off and company holidays', async ({ page }) => {
+		const errors = watchErrors(page);
+		await page.goto('/wp-admin/admin.php?page=chronoforge');
+		const app = page.locator('#chronoforge-admin-app');
+		const flash = app.locator('.cf-admin-flash');
+		await app.locator('[data-nav="employees"]').click();
+
+		await app.locator('.cf-edit-emp-btn').first().click();
+		const editor = app.locator('#cf-emp-editor');
+		await expect(editor).toBeVisible();
+		await expect(editor.locator('tr[data-day]')).toHaveCount(7);
+		await expect(editor.locator('.cf-ed-srv:checked').first()).toBeVisible();
+		await editor.locator('#cf-ed-save').click();
+		await expect(flash).toHaveText('Staff member saved.');
+
+		// Staff time off far in the future so other tests are not affected.
+		const ed = app.locator('#cf-emp-editor');
+		const form = ed.locator('[data-dayoff-form]');
+		await form.locator('[data-dayoff-from]').fill('2031-03-02');
+		await form.locator('[data-dayoff-note]').fill('UI vacation');
+		await ed.locator('.cf-add-dayoff-btn').click();
+		await expect(flash).toHaveText('Days off saved.');
+		const staffRow = app.locator('#cf-emp-editor tr', { hasText: 'UI vacation' });
+		await expect(staffRow).toBeVisible();
+		await staffRow.locator('.cf-del-dayoff-btn').click();
+		await expect(flash).toHaveText('Removed.');
+		await expect(app.locator('#cf-emp-editor tr', { hasText: 'UI vacation' })).toHaveCount(0);
+
+		const hol = app.locator('#cf-company-holidays');
+		await hol.locator('[data-dayoff-from]').fill('2031-12-25');
+		await hol.locator('[data-dayoff-note]').fill('UI Christmas');
+		await hol.locator('.cf-add-dayoff-btn').click();
+		await expect(flash).toHaveText('Days off saved.');
+		const holRow = app.locator('#cf-company-holidays tr', { hasText: 'UI Christmas' });
+		await expect(holRow).toBeVisible();
+		await holRow.locator('.cf-del-dayoff-btn').click();
+		await expect(flash).toHaveText('Removed.');
+		await expect(app.locator('#cf-company-holidays tr', { hasText: 'UI Christmas' })).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test('bank transfer and email template panels', async ({ page }) => {
+		const errors = watchErrors(page);
+		await page.goto('/wp-admin/admin.php?page=chronoforge');
+		const app = page.locator('#chronoforge-admin-app');
+		await app.locator('[data-nav="settings"]').click();
+
+		await expect(app.locator('#cf-gw-bank')).toBeVisible();
+		await expect(app.locator('#cf-set-ben')).not.toBeChecked();
+
+		const tpl = app.locator('#cf-email-templates');
+		await expect(tpl).toBeVisible();
+		const subject = app.locator('#cf-tpl-subject');
+		const first = await subject.inputValue();
+		expect(first.length).toBeGreaterThan(0);
+		await app.locator('#cf-tpl-pick').selectOption('customer_cancelled');
+		await expect(subject).not.toHaveValue(first);
+		await subject.fill('Changed');
+		await app.locator('#cf-tpl-reset').click();
+		await expect(subject).not.toHaveValue('Changed');
+		expect(errors).toEqual([]);
+	});
+});

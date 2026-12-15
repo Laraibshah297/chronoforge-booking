@@ -1304,3 +1304,8 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Offline payment instructions (bank transfer) and custom gateway logos */
+.cf-root .cf-pay-instructions { max-width: 480px; margin: 0 auto 18px; padding: 14px 16px; text-align: left; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--cf-radius, 12px); font-size: 13.5px; color: #78350f; }
+.cf-root .cf-pay-instructions p { margin: 6px 0 0; line-height: 1.55; }
+.cf-root .cf-gateway-logo { height: 18px; width: auto; vertical-align: middle; }

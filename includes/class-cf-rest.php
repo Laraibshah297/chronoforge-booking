@@ -1304,8 +1304,40 @@ class CF_REST {
 			'title'       => sanitize_text_field( (string) ( $params['title'] ?? '' ) ),
 			'bio'         => sanitize_textarea_field( (string) ( $params['bio'] ?? '' ) ),
 			'badge_color' => $badge ? $badge : '#2563eb',
-			'status'      => in_array( $params['status'] ?? 'active', array( 'active', 'inactive' ), true ) ? $params['status'] : 'active',
+			'status'      => in_array( $params['status'] ?? 'active', array( 'active', 'inactive' ), true ) ? ( $params['status'] ?? 'active' ) : 'active',
 		);
+
+		// Validate per-day hours before anything is written.
+		$schedule_rows = array();
+		if ( ! empty( $params['schedules'] ) && is_array( $params['schedules'] ) ) {
+			foreach ( $params['schedules'] as $row ) {
+				$day = absint( $row['day_of_week'] ?? 0 );
+				if ( $day < 1 || $day > 7 ) {
+					continue;
+				}
+				$start = self::norm_time( $row['start_time'] ?? '' );
+				$end   = self::norm_time( $row['end_time'] ?? '' );
+				$work  = ! empty( $row['is_working'] ) ? 1 : 0;
+				if ( $work && ( ! $start || ! $end || $start >= $end ) ) {
+					/* translators: %d: ISO day number (1 = Monday). */
+					return new WP_Error( 'cf_invalid', sprintf( __( 'Working hours for day %d: the end time must be after the start time.', 'chronoforge-booking' ), $day ), array( 'status' => 400 ) );
+				}
+				$b_start = self::norm_time( $row['break_start'] ?? '' );
+				$b_end   = self::norm_time( $row['break_end'] ?? '' );
+				if ( ! $b_start || ! $b_end || $b_start >= $b_end ) {
+					$b_start = null;
+					$b_end   = null;
+				}
+				$schedule_rows[] = array(
+					'day_of_week' => $day,
+					'start_time'  => $start ? $start : '09:00:00',
+					'end_time'    => $end ? $end : '17:00:00',
+					'break_start' => $b_start,
+					'break_end'   => $b_end,
+					'is_working'  => $work,
+				);
+			}
+		}
 
 		if ( $id > 0 ) {
 			$wpdb->update( $t_employees, $data, array( 'id' => $id ) );
@@ -1348,38 +1380,8 @@ class CF_REST {
 		}
 
 		// Per-day working hours and breaks.
-		if ( ! empty( $params['schedules'] ) && is_array( $params['schedules'] ) ) {
-			foreach ( $params['schedules'] as $row ) {
-				$day = absint( $row['day_of_week'] ?? 0 );
-				if ( $day < 1 || $day > 7 ) {
-					continue;
-				}
-				$start = self::norm_time( $row['start_time'] ?? '' );
-				$end   = self::norm_time( $row['end_time'] ?? '' );
-				$work  = ! empty( $row['is_working'] ) ? 1 : 0;
-				if ( $work && ( ! $start || ! $end || $start >= $end ) ) {
-					/* translators: %d: ISO day number (1 = Monday). */
-					return new WP_Error( 'cf_invalid', sprintf( __( 'Working hours for day %d: the end time must be after the start time.', 'chronoforge-booking' ), $day ), array( 'status' => 400 ) );
-				}
-				$b_start = self::norm_time( $row['break_start'] ?? '' );
-				$b_end   = self::norm_time( $row['break_end'] ?? '' );
-				if ( ! $b_start || ! $b_end || $b_start >= $b_end ) {
-					$b_start = null;
-					$b_end   = null;
-				}
-				$wpdb->replace(
-					$t_schedules,
-					array(
-						'employee_id' => $id,
-						'day_of_week' => $day,
-						'start_time'  => $start ? $start : '09:00:00',
-						'end_time'    => $end ? $end : '17:00:00',
-						'break_start' => $b_start,
-						'break_end'   => $b_end,
-						'is_working'  => $work,
-					)
-				);
-			}
+		foreach ( $schedule_rows as $row ) {
+			$wpdb->replace( $t_schedules, array_merge( array( 'employee_id' => $id ), $row ) );
 		}
 
 		// Services this employee performs.
@@ -1461,6 +1463,9 @@ class CF_REST {
 		$wpdb->delete( CF_DB::table( 'employees' ), array( 'id' => $id ) );
 		$wpdb->delete( CF_DB::table( 'employee_schedules' ), array( 'employee_id' => $id ) );
 		$wpdb->delete( CF_DB::table( 'employee_services' ), array( 'employee_id' => $id ) );
+		if ( $id ) {
+			$wpdb->delete( CF_DB::table( 'days_off' ), array( 'employee_id' => $id ) );
+		}
 		return rest_ensure_response( array( 'success' => true ) );
 	}
 

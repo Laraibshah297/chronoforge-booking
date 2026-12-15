@@ -31,9 +31,13 @@ add_filter(
 	'pre_wp_mail',
 	static function ( $short, $atts ) {
 		$log   = get_option( 'cf_test_mail_log', array() );
-		$log[] = array(
-			'to'      => is_array( $atts['to'] ) ? implode( ',', $atts['to'] ) : $atts['to'],
-			'subject' => $atts['subject'],
+		$headers = is_array( $atts['headers'] ) ? implode( "\n", $atts['headers'] ) : (string) $atts['headers'];
+		$log[]   = array(
+			'to'          => is_array( $atts['to'] ) ? implode( ',', $atts['to'] ) : $atts['to'],
+			'subject'     => $atts['subject'],
+			'html'        => false !== stripos( $headers, 'text/html' ),
+			'body'        => substr( wp_strip_all_tags( (string) $atts['message'] ), 0, 3000 ),
+			'attachments' => array_map( 'basename', (array) $atts['attachments'] ),
 		);
 		update_option( 'cf_test_mail_log', array_slice( $log, -50 ), false );
 		return true;

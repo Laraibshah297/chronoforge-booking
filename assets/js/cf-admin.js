@@ -82,9 +82,9 @@
 	}
 
 	const navItems = [
-		{ id: 'dashboard', label: 'Dashboard', icon: SVG.dashboard },
+		{ id: 'dashboard', label: __('Dashboard', 'chronoforge-booking'), icon: SVG.dashboard },
 		{ id: 'calendar', label: __('Schedule Calendar', 'chronoforge-booking'), icon: SVG.calendar },
-		{ id: 'appointments', label: 'Appointments', icon: SVG.appointments },
+		{ id: 'appointments', label: __('Appointments', 'chronoforge-booking'), icon: SVG.appointments },
 		{ id: 'services', label: __('Services & Extras', 'chronoforge-booking'), icon: SVG.services },
 		{ id: 'employees', label: __('Staff & Shifts', 'chronoforge-booking'), icon: SVG.employees },
 		{ id: 'events', label: __('Events & Workshops', 'chronoforge-booking'), icon: SVG.events },
@@ -93,7 +93,101 @@
 		{ id: 'settings', label: __('Settings & Gateways', 'chronoforge-booking'), icon: SVG.settings },
 	];
 
+	if (cfg.canEditSettings === false) {
+		navItems.splice(navItems.findIndex((n) => n.id === 'settings'), 1);
+	}
+
 	let activeTab = root.dataset.initialTab || 'dashboard';
+	if (cfg.canEditSettings === false && activeTab === 'settings') activeTab = 'dashboard';
+	let editingEmpId = 0; // staff member open in the schedule editor
+	let emailTplKey = 'customer_confirmed'; // template shown in the email editor
+	let emailTplCache = null; // unsaved edits of templates, keyed by type
+	const DAY_NAMES = [__('Monday', 'chronoforge-booking'), __('Tuesday', 'chronoforge-booking'), __('Wednesday', 'chronoforge-booking'), __('Thursday', 'chronoforge-booking'), __('Friday', 'chronoforge-booking'), __('Saturday', 'chronoforge-booking'), __('Sunday', 'chronoforge-booking')];
+
+	function hm(t) {
+		return String(t || '').slice(0, 5);
+	}
+
+	function scheduleSummary(rows) {
+		const working = (rows || []).filter((r) => Number(r.is_working));
+		if (!working.length) return __('No working days', 'chronoforge-booking');
+		return working.map((r) => `${DAY_NAMES[Number(r.day_of_week) - 1].slice(0, 3)} ${hm(r.start_time)}–${hm(r.end_time)}`).join(', ');
+	}
+
+	function daysOffRows(list, empId) {
+		const rows = (list || []).filter((d) => Number(d.employee_id) === Number(empId));
+		if (!rows.length) return `<p class="cf-admin-muted">${esc(__('Nothing scheduled.', 'chronoforge-booking'))}</p>`;
+		return `<table class="cf-table"><tbody>${rows.map((d) => `
+			<tr>
+				<td>${esc(d.date_from)}${d.date_to !== d.date_from ? ' → ' + esc(d.date_to) : ''}${Number(d.repeat_yearly) ? ' <small>(' + esc(__('every year', 'chronoforge-booking')) + ')</small>' : ''}</td>
+				<td>${esc(d.note || '')}</td>
+				<td style="text-align:right;"><button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-del-dayoff-btn" data-id="${esc(d.id)}" style="padding:4px 10px;font-size:12px;">${esc(__('Remove', 'chronoforge-booking'))}</button></td>
+			</tr>`).join('')}</tbody></table>`;
+	}
+
+	function dayOffForm(empId) {
+		return `
+			<div class="cf-admin-form-grid" data-dayoff-form="${esc(empId)}">
+				<div class="cf-admin-field"><label>${esc(__('From', 'chronoforge-booking'))}</label><input type="date" class="cf-admin-input" data-dayoff-from /></div>
+				<div class="cf-admin-field"><label>${esc(__('To (optional)', 'chronoforge-booking'))}</label><input type="date" class="cf-admin-input" data-dayoff-to /></div>
+				<div class="cf-admin-field"><label>${esc(__('Note', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" data-dayoff-note placeholder="${esc(__('e.g. Public holiday, vacation', 'chronoforge-booking'))}" /></div>
+				<div class="cf-admin-field"><label><input type="checkbox" data-dayoff-yearly /> ${esc(__('Repeat every year', 'chronoforge-booking'))}</label></div>
+			</div>
+			<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-add-dayoff-btn" data-emp="${esc(empId)}">${esc(__('+ Add days off', 'chronoforge-booking'))}</button>`;
+	}
+
+	function staffEditor(e, services, daysOff) {
+		const byDay = {};
+		(e.schedules || []).forEach((r) => { byDay[Number(r.day_of_week)] = r; });
+		const assigned = (e.service_ids || []).map(Number);
+		return `
+			<div class="cf-panel" id="cf-emp-editor" data-emp-id="${esc(e.id)}">
+				<div class="cf-panel-header">
+					<h3 class="cf-panel-title">${esc(sprintf(__('Edit %s', 'chronoforge-booking'), `${e.first_name} ${e.last_name}`))}</h3>
+					<button type="button" class="cf-admin-btn cf-admin-btn-ghost" id="cf-emp-editor-close">${esc(__('Close', 'chronoforge-booking'))}</button>
+				</div>
+				<div class="cf-admin-form-grid">
+					<div class="cf-admin-field"><label>${esc(__('First Name *', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-ed-fname" value="${esc(e.first_name)}" /></div>
+					<div class="cf-admin-field"><label>${esc(__('Last Name', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-ed-lname" value="${esc(e.last_name)}" /></div>
+					<div class="cf-admin-field"><label>${esc(__('Email *', 'chronoforge-booking'))}</label><input type="email" class="cf-admin-input" id="cf-ed-email" value="${esc(e.email)}" /></div>
+					<div class="cf-admin-field"><label>${esc(__('Phone', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-ed-phone" value="${esc(e.phone || '')}" /></div>
+					<div class="cf-admin-field"><label>${esc(__('Role / Title', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-ed-title" value="${esc(e.title || '')}" /></div>
+					<div class="cf-admin-field"><label>${esc(__('Status', 'chronoforge-booking'))}</label>
+						<select class="cf-admin-select" id="cf-ed-status">
+							<option value="active" ${e.status === 'active' ? 'selected' : ''}>${esc(__('Active (bookable)', 'chronoforge-booking'))}</option>
+							<option value="inactive" ${e.status !== 'active' ? 'selected' : ''}>${esc(__('Inactive', 'chronoforge-booking'))}</option>
+						</select>
+					</div>
+				</div>
+				<h4 class="cf-admin-subhead">${esc(__('Services this person performs', 'chronoforge-booking'))}</h4>
+				<div class="cf-admin-checkgrid">
+					${(services || []).map((sv) => `<label><input type="checkbox" class="cf-ed-srv" value="${esc(sv.id)}" ${assigned.indexOf(Number(sv.id)) !== -1 ? 'checked' : ''} /> ${esc(sv.name)}</label>`).join('') || `<p class="cf-admin-muted">${esc(__('Create a service first.', 'chronoforge-booking'))}</p>`}
+				</div>
+				<h4 class="cf-admin-subhead">${esc(__('Weekly working hours', 'chronoforge-booking'))}</h4>
+				<table class="cf-table cf-schedule-table">
+					<thead><tr><th>${esc(__('Day', 'chronoforge-booking'))}</th><th>${esc(__('Works', 'chronoforge-booking'))}</th><th>${esc(__('Start', 'chronoforge-booking'))}</th><th>${esc(__('End', 'chronoforge-booking'))}</th><th>${esc(__('Break from', 'chronoforge-booking'))}</th><th>${esc(__('Break to', 'chronoforge-booking'))}</th></tr></thead>
+					<tbody>
+						${DAY_NAMES.map((name, i) => {
+							const d = i + 1;
+							const r = byDay[d] || { is_working: d <= 5 ? 1 : 0, start_time: '09:00', end_time: '17:00', break_start: '', break_end: '' };
+							return `<tr data-day="${d}">
+								<td><strong>${esc(name)}</strong></td>
+								<td><input type="checkbox" data-f="is_working" ${Number(r.is_working) ? 'checked' : ''} /></td>
+								<td><input type="time" class="cf-admin-input" data-f="start_time" value="${esc(hm(r.start_time))}" /></td>
+								<td><input type="time" class="cf-admin-input" data-f="end_time" value="${esc(hm(r.end_time))}" /></td>
+								<td><input type="time" class="cf-admin-input" data-f="break_start" value="${esc(hm(r.break_start))}" /></td>
+								<td><input type="time" class="cf-admin-input" data-f="break_end" value="${esc(hm(r.break_end))}" /></td>
+							</tr>`;
+						}).join('')}
+					</tbody>
+				</table>
+				<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-ed-save">${esc(__('Save staff member', 'chronoforge-booking'))}</button>
+				<h4 class="cf-admin-subhead">${esc(__('Time off', 'chronoforge-booking'))}</h4>
+				${daysOffRows(daysOff, e.id)}
+				${dayOffForm(e.id)}
+			</div>`;
+	}
+
 	let flashMsg = '';
 	let flashKind = 'success';
 	let flashTimer = null;
@@ -122,7 +216,17 @@
 			if (activeTab === 'dashboard') {
 				const d = await api('/admin/dashboard');
 				const k = d.kpis || {};
-				mainHtml = `
+				const demoCard = d.can_import_demo ? `
+					<div class="cf-panel cf-getting-started">
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Getting started', 'chronoforge-booking'))}</h3></div>
+						<p>${esc(__('Add your services and staff, set working hours, then put the booking form on a page with the [chronoforge_booking] shortcode or the Elementor widget.', 'chronoforge-booking'))}</p>
+						<p class="cf-admin-muted">${esc(__('Want to look around first? Load a sample catalog (services, staff, events and coupons). You can delete it later.', 'chronoforge-booking'))}</p>
+						<div style="display:flex;gap:10px;flex-wrap:wrap;">
+							<button type="button" class="cf-admin-btn cf-admin-btn-primary" data-switch-tab="services">${esc(__('Add a service', 'chronoforge-booking'))}</button>
+							<button type="button" class="cf-admin-btn cf-admin-btn-ghost" id="cf-load-demo-btn">${esc(__('Load demo data', 'chronoforge-booking'))}</button>
+						</div>
+					</div>` : '';
+				mainHtml = demoCard + `
 					<div class="cf-admin-topbar">
 						<div>
 							<h1>${esc(__('Executive Command Center', 'chronoforge-booking'))}</h1>
@@ -425,6 +529,7 @@
 			} else if (activeTab === 'employees') {
 				const empData = await api('/admin/employees');
 				const employees = empData.employees || [];
+				const editing = employees.find((e) => Number(e.id) === Number(editingEmpId));
 
 				mainHtml = `
 					<div class="cf-admin-topbar">
@@ -462,21 +567,27 @@
 							</thead>
 							<tbody>
 								${employees.map((e) => {
-									const mon = (e.schedules || [])[0] || { start_time: '09:00:00', end_time: '18:00:00' };
 									return `
 										<tr>
 											<td>#${esc(e.id)}</td>
 											<td><strong>${esc(e.first_name)} ${esc(e.last_name)}</strong><br/><small style="color:#64748b;">${esc(e.title)}</small></td>
 											<td>${esc(e.email)}</td>
-											<td>Mon–Sat: ${esc(mon.start_time.slice(0, 5))} – ${esc(mon.end_time.slice(0, 5))} (Break 13:00–14:00)</td>
+											<td><small>${esc(scheduleSummary(e.schedules))}</small></td>
 											<td>${e.portal_link ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-copy-link-btn" data-link="${esc(e.portal_link)}" style="padding:5px 10px;font-size:12px;">${esc(__('Copy private link', 'chronoforge-booking'))}</button>` : '<small style="color:#64748b;">' + esc(__('Set the Staff Portal page URL in Settings', 'chronoforge-booking')) + '</small>'}</td>
 											<td>${statusPill(e.status)}</td>
-											<td><button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-emp-btn" data-id="${esc(e.id)}" style="padding:5px 10px;font-size:12px;">${esc(__('Remove', 'chronoforge-booking'))}</button></td>
+											<td style="white-space:nowrap;"><button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-edit-emp-btn" data-id="${esc(e.id)}" style="padding:5px 10px;font-size:12px;">${esc(__('Edit schedule', 'chronoforge-booking'))}</button> <button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-emp-btn" data-id="${esc(e.id)}" style="padding:5px 10px;font-size:12px;">${esc(__('Remove', 'chronoforge-booking'))}</button></td>
 										</tr>
 									`;
 								}).join('')}
 							</tbody>
 						</table>
+					</div>
+					${editing ? staffEditor(editing, empData.services, empData.days_off) : ''}
+					<div class="cf-panel" id="cf-company-holidays">
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Company holidays & closures', 'chronoforge-booking'))}</h3></div>
+						<p class="cf-admin-muted">${esc(__('Nobody can be booked on these days. Use "Repeat every year" for fixed public holidays.', 'chronoforge-booking'))}</p>
+						${daysOffRows(empData.days_off, 0)}
+						${dayOffForm(0)}
 					</div>
 				`;
 			} else if (activeTab === 'events') {
@@ -684,6 +795,8 @@
 				`;
 } else if (activeTab === 'settings') {
 				const sRes = await api('/admin/settings');
+				window.cfEmailTemplates = sRes.email_templates || {};
+				emailTplCache = null;
 				const s = sRes.settings || {};
 				const ready = sRes.gateways || {};
 				const hooks = sRes.webhooks || {};
@@ -718,8 +831,11 @@
 					<div class="cf-panel">
 						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Booking Rules & Pages', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>Hold unpaid online bookings for (minutes, 30 to 1380)</label><input type="number" min="30" max="1380" class="cf-admin-input" id="cf-set-hold" value="${esc(s.payment_hold_minutes)}" /></div>
-							<div class="cf-admin-field"><label>Customers can cancel or reschedule up to (hours before)</label><input type="number" min="0" class="cf-admin-input" id="cf-set-notice" value="${esc(s.min_Cancel_notice_hours)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Hold unpaid online bookings for (minutes, 30 to 1380)', 'chronoforge-booking'))}</label><input type="number" min="30" max="1380" class="cf-admin-input" id="cf-set-hold" value="${esc(s.payment_hold_minutes)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Customers can cancel or reschedule up to (hours before)', 'chronoforge-booking'))}</label><input type="number" min="0" class="cf-admin-input" id="cf-set-notice" value="${esc(s.min_Cancel_notice_hours)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Minimum notice for new bookings (minutes)', 'chronoforge-booking'))}</label><input type="number" min="0" class="cf-admin-input" id="cf-set-lead" value="${esc(s.min_lead_minutes)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Customers can book up to (days ahead)', 'chronoforge-booking'))}</label><input type="number" min="1" max="730" class="cf-admin-input" id="cf-set-advance" value="${esc(s.max_advance_days)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Anti-spam: bookings per visitor per hour (0 = off)', 'chronoforge-booking'))}</label><input type="number" min="0" class="cf-admin-input" id="cf-set-rate" value="${esc(s.rate_limit_per_hour)}" /></div>
 							<div class="cf-admin-field"><label>Customer Portal page URL ([chronoforge_customer_portal])</label><input type="url" class="cf-admin-input" id="cf-set-cportal" value="${esc(s.customer_portal_url)}" placeholder="${esc(__('https://your-site.com/manage-booking/', 'chronoforge-booking'))}" /></div>
 							<div class="cf-admin-field"><label>Staff Portal page URL ([chronoforge_staff_portal])</label><input type="url" class="cf-admin-input" id="cf-set-sportal" value="${esc(s.staff_portal_url)}" placeholder="${esc(__('https://your-site.com/staff/', 'chronoforge-booking'))}" /></div>
 						</div>
@@ -772,9 +888,43 @@
 						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="paypal">${esc(__('Test PayPal Connection', 'chronoforge-booking'))}</button>
 					</div>
 
+					<div class="cf-panel" id="cf-gw-bank">
+						<div class="cf-panel-header">
+							<h3 class="cf-panel-title">${esc(__('Bank transfer', 'chronoforge-booking'))} ${readyPill('bank', s.bank_enabled)}</h3>
+							${toggle('cf-set-ben', s.bank_enabled, __('Let customers book now and pay by bank transfer', 'chronoforge-booking'))}
+						</div>
+						<div class="cf-admin-form-grid">
+							<div class="cf-admin-field"><label>${esc(__('Name shown at checkout', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-set-btitle" value="${esc(s.bank_title)}" /></div>
+							<div class="cf-admin-field" style="grid-column:1/-1;"><label>${esc(__('Bank details (account name, IBAN / account number, bank, branch)', 'chronoforge-booking'))}</label><textarea class="cf-admin-input" rows="4" id="cf-set-binstr">${esc(s.bank_instructions)}</textarea></div>
+						</div>
+						<p class="cf-admin-muted">${esc(__('Bookings are confirmed straight away with payment pending. Mark them paid from Appointments when the money arrives.', 'chronoforge-booking'))}</p>
+					</div>
+
+					<div class="cf-panel" id="cf-email-templates">
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Email templates', 'chronoforge-booking'))}</h3></div>
+						${(() => {
+							const tpls = sRes.email_templates || {};
+							const keys = Object.keys(tpls);
+							if (!keys.length) return '';
+							if (!tpls[emailTplKey]) emailTplKey = keys[0];
+							const t = tpls[emailTplKey];
+							return `
+								<div class="cf-admin-form-grid">
+									<div class="cf-admin-field"><label>${esc(__('Email', 'chronoforge-booking'))}</label>
+										<select class="cf-admin-select" id="cf-tpl-pick">${keys.map((k) => `<option value="${esc(k)}" ${k === emailTplKey ? 'selected' : ''}>${esc(tpls[k].label)}</option>`).join('')}</select>
+									</div>
+									<div class="cf-admin-field"><label><input type="checkbox" id="cf-tpl-enabled" ${t.enabled ? 'checked' : ''} /> ${esc(__('Send this email', 'chronoforge-booking'))}</label></div>
+									<div class="cf-admin-field" style="grid-column:1/-1;"><label>${esc(__('Subject', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-tpl-subject" value="${esc(t.subject)}" /></div>
+									<div class="cf-admin-field" style="grid-column:1/-1;"><label>${esc(__('Message', 'chronoforge-booking'))}</label><textarea class="cf-admin-input" rows="10" id="cf-tpl-body">${esc(t.body)}</textarea></div>
+								</div>
+								<p class="cf-admin-muted">${esc(__('Placeholders:', 'chronoforge-booking'))} ${(sRes.placeholders || []).map((p) => `<code>${esc(p)}</code>`).join(' ')}</p>
+								<button type="button" class="cf-admin-btn cf-admin-btn-ghost" id="cf-tpl-reset">${esc(__('Restore default text', 'chronoforge-booking'))}</button>`;
+						})()}
+					</div>
+
 					<div class="cf-panel">
 						<div class="cf-panel-header">
-							<h3 class="cf-panel-title">Pay at Venue ${readyPill('onsite', s.onsite_enabled)}</h3>
+							<h3 class="cf-panel-title">${esc(__('Pay at Venue', 'chronoforge-booking'))} ${readyPill('onsite', s.onsite_enabled)}</h3>
 							${toggle('cf-set-oen', s.onsite_enabled, __('Let customers book now and pay in person', 'chronoforge-booking'))}
 						</div>
 						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-settings-btn">${esc(__('Save All Settings', 'chronoforge-booking'))}</button>
@@ -1007,13 +1157,135 @@
 						paypal_mode: root.querySelector('#cf-set-ppmode').value,
 						paypal_client_id: root.querySelector('#cf-set-ppid').value,
 						paypal_client_secret: root.querySelector('#cf-set-ppsec').value,
+						min_lead_minutes: parseInt(root.querySelector('#cf-set-lead').value, 10) || 0,
+						max_advance_days: parseInt(root.querySelector('#cf-set-advance').value, 10) || 90,
+						rate_limit_per_hour: parseInt(root.querySelector('#cf-set-rate').value, 10) || 0,
+						bank_enabled: root.querySelector('#cf-set-ben').checked ? 1 : 0,
+						bank_title: root.querySelector('#cf-set-btitle').value,
+						bank_instructions: root.querySelector('#cf-set-binstr').value,
+						email_templates: collectEmailTemplate(),
 					}),
 				}), __('Settings saved.', 'chronoforge-booking'));
 			});
 		}
 	}
 
+	// The template being edited, merged with edits of other templates made before saving.
+	function collectEmailTemplate() {
+		const out = Object.assign({}, emailTplCache || {});
+		const subj = root.querySelector('#cf-tpl-subject');
+		if (subj) {
+			out[emailTplKey] = {
+				enabled: root.querySelector('#cf-tpl-enabled').checked ? 1 : 0,
+				subject: subj.value,
+				body: root.querySelector('#cf-tpl-body').value,
+			};
+		}
+		// Unedited templates keep their stored state.
+		Object.keys(window.cfEmailTemplates || {}).forEach((k) => {
+			if (!out[k]) {
+				const t = window.cfEmailTemplates[k];
+				out[k] = { enabled: t.enabled ? 1 : 0, subject: t.subject, body: t.body };
+			}
+		});
+		return out;
+	}
+
+	function bindStaffAndSetupEvents() {
+		const demoBtn = root.querySelector('#cf-load-demo-btn');
+		if (demoBtn) {
+			demoBtn.addEventListener('click', () => {
+				run(() => api('/admin/demo', { method: 'POST', body: '{}' }), (out) => out.message);
+			});
+		}
+
+		root.querySelectorAll('.cf-edit-emp-btn').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				editingEmpId = Number(btn.dataset.id);
+				renderApp().then(() => {
+					const ed = root.querySelector('#cf-emp-editor');
+					if (ed && ed.scrollIntoView) ed.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				});
+			});
+		});
+		const closeEd = root.querySelector('#cf-emp-editor-close');
+		if (closeEd) closeEd.addEventListener('click', () => { editingEmpId = 0; renderApp(); });
+
+		const saveEd = root.querySelector('#cf-ed-save');
+		if (saveEd) {
+			saveEd.addEventListener('click', () => {
+				const ed = root.querySelector('#cf-emp-editor');
+				const schedules = Array.from(ed.querySelectorAll('tr[data-day]')).map((tr) => ({
+					day_of_week: Number(tr.dataset.day),
+					is_working: tr.querySelector('[data-f="is_working"]').checked ? 1 : 0,
+					start_time: tr.querySelector('[data-f="start_time"]').value,
+					end_time: tr.querySelector('[data-f="end_time"]').value,
+					break_start: tr.querySelector('[data-f="break_start"]').value,
+					break_end: tr.querySelector('[data-f="break_end"]').value,
+				}));
+				run(() => api('/admin/employees', {
+					method: 'POST',
+					body: JSON.stringify({
+						id: Number(ed.dataset.empId),
+						first_name: root.querySelector('#cf-ed-fname').value,
+						last_name: root.querySelector('#cf-ed-lname').value,
+						email: root.querySelector('#cf-ed-email').value,
+						phone: root.querySelector('#cf-ed-phone').value,
+						title: root.querySelector('#cf-ed-title').value,
+						status: root.querySelector('#cf-ed-status').value,
+						service_ids: Array.from(ed.querySelectorAll('.cf-ed-srv:checked')).map((c) => Number(c.value)),
+						schedules,
+					}),
+				}), __('Staff member saved.', 'chronoforge-booking'));
+			});
+		}
+
+		root.querySelectorAll('.cf-add-dayoff-btn').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const form = root.querySelector(`[data-dayoff-form="${btn.dataset.emp}"]`);
+				const from = form.querySelector('[data-dayoff-from]').value;
+				run(() => api('/admin/days-off', {
+					method: 'POST',
+					body: JSON.stringify({
+						employee_id: Number(btn.dataset.emp),
+						date_from: from,
+						date_to: form.querySelector('[data-dayoff-to]').value || from,
+						note: form.querySelector('[data-dayoff-note]').value,
+						repeat_yearly: form.querySelector('[data-dayoff-yearly]').checked ? 1 : 0,
+					}),
+				}), __('Days off saved.', 'chronoforge-booking'));
+			});
+		});
+		root.querySelectorAll('.cf-del-dayoff-btn').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				run(() => api('/admin/days-off?id=' + btn.dataset.id, { method: 'DELETE' }), __('Removed.', 'chronoforge-booking'));
+			});
+		});
+
+		const tplPick = root.querySelector('#cf-tpl-pick');
+		if (tplPick) {
+			tplPick.addEventListener('change', () => {
+				emailTplCache = collectEmailTemplate(); // keep unsaved edits of the previous template
+				emailTplKey = tplPick.value;
+				const cur = emailTplCache[emailTplKey] || {};
+				root.querySelector('#cf-tpl-enabled').checked = cur.enabled === undefined ? true : !!Number(cur.enabled);
+				root.querySelector('#cf-tpl-subject').value = cur.subject || '';
+				root.querySelector('#cf-tpl-body').value = cur.body || '';
+			});
+		}
+		const tplReset = root.querySelector('#cf-tpl-reset');
+		if (tplReset) {
+			tplReset.addEventListener('click', () => {
+				const t = (window.cfEmailTemplates || {})[emailTplKey];
+				if (!t) return;
+				root.querySelector('#cf-tpl-subject').value = t.default_subject;
+				root.querySelector('#cf-tpl-body').value = t.default_body;
+			});
+		}
+	}
+
 	function bindExtraAdminEvents() {
+		bindStaffAndSetupEvents();
 		root.querySelectorAll('.cf-test-gw-btn').forEach((btn) => {
 			btn.addEventListener('click', async () => {
 				btn.disabled = true;
