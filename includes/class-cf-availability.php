@@ -278,6 +278,39 @@ class CF_Availability {
 	}
 
 	/**
+	 * Number of open slots on every day of a month, for the booking calendar.
+	 *
+	 * @param int    $service_id  Service ID.
+	 * @param string $month       YYYY-MM.
+	 * @param int    $employee_id Employee ID (0 = any).
+	 * @param array  $extras      Selected extras.
+	 * @param int    $persons     Persons.
+	 * @return array {month, days: {YYYY-MM-DD: int}}
+	 */
+	public static function get_month_availability( $service_id, $month, $employee_id = 0, $extras = array(), $persons = 1 ) {
+		$out = array(
+			'month' => $month,
+			'days'  => array(),
+		);
+		if ( ! preg_match( '/^(\d{4})-(\d{2})$/', (string) $month, $m ) || (int) $m[2] < 1 || (int) $m[2] > 12 ) {
+			return $out;
+		}
+		$days_in_month = (int) gmdate( 't', gmmktime( 0, 0, 0, (int) $m[2], 1, (int) $m[1] ) );
+		$today         = current_time( 'Y-m-d' );
+		for ( $d = 1; $d <= $days_in_month; $d++ ) {
+			$date = sprintf( '%s-%02d', $month, $d );
+			if ( $date < $today ) {
+				continue;
+			}
+			$avail = self::get_available_slots( $service_id, $date, $employee_id, $extras, $persons );
+			if ( ! empty( $avail['slots'] ) ) {
+				$out['days'][ $date ] = count( $avail['slots'] );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Whether a date is a day off for an employee (or, with $employee_id = 0, a company holiday).
 	 * Company holidays apply to every employee.
 	 *

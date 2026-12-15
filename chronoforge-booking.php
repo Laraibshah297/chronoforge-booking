@@ -126,10 +126,11 @@ final class ChronoForge_Booking {
 		wp_register_script(
 			'chronoforge-public',
 			CHRONOFORGE_URL . 'assets/js/cf-public.js',
-			array(),
+			array( 'wp-i18n' ),
 			CHRONOFORGE_VERSION,
 			true
 		);
+		wp_set_script_translations( 'chronoforge-public', 'chronoforge-booking', CHRONOFORGE_PATH . 'languages' );
 
 		$public = CF_REST::public_settings();
 
@@ -143,6 +144,7 @@ final class ChronoForge_Booking {
 				'currency'       => $public['currency'],
 				'currencySymbol' => $public['currency_symbol'],
 				'gateways'       => $public['gateways'],
+				'gatewayDetails' => $public['gateway_details'],
 				'stripeEnabled'  => $public['stripe_enabled'],
 				'paypalEnabled'  => $public['paypal_enabled'],
 				'onsiteEnabled'  => $public['onsite_enabled'],
@@ -172,10 +174,11 @@ final class ChronoForge_Booking {
 		wp_enqueue_script(
 			'chronoforge-admin',
 			CHRONOFORGE_URL . 'assets/js/cf-admin.js',
-			array(),
+			array( 'wp-i18n' ),
 			CHRONOFORGE_VERSION,
 			true
 		);
+		wp_set_script_translations( 'chronoforge-admin', 'chronoforge-booking', CHRONOFORGE_PATH . 'languages' );
 
 		$settings = CF_DB::get_settings();
 
@@ -189,6 +192,7 @@ final class ChronoForge_Booking {
 				'currency'       => $settings['currency'],
 				'currencySymbol' => $settings['currency_symbol'],
 				'version'        => CHRONOFORGE_VERSION,
+				'canEditSettings' => CF_Roles::can_edit_settings(),
 			)
 		);
 	}

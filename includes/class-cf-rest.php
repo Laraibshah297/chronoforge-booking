@@ -50,6 +50,7 @@ class CF_REST {
 		// Public booking flow.
 		self::route( '/catalog', 'GET', 'get_catalog' );
 		self::route( '/slots', 'GET', 'get_slots' );
+		self::route( '/availability/month', 'GET', 'get_month_availability' );
 		self::route( '/coupons/validate', 'POST', 'validate_coupon', 'coupon' );
 		self::route( '/bookings', 'POST', 'create_booking', 'booking' );
 		self::route( '/bookings/status', 'POST', 'booking_status' );
@@ -321,6 +322,29 @@ class CF_REST {
 				$extras,
 				max( 1, absint( $request->get_param( 'persons' ) ) ),
 				$exclude
+			)
+		);
+	}
+
+	/**
+	 * GET /availability/month — Days of a month that still have open slots.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 */
+	public static function get_month_availability( WP_REST_Request $request ) {
+		$extras_raw = $request->get_param( 'extras' );
+		$extras     = array();
+		if ( is_string( $extras_raw ) && '' !== $extras_raw ) {
+			$decoded = json_decode( $extras_raw, true );
+			$extras  = is_array( $decoded ) ? $decoded : array();
+		}
+		return rest_ensure_response(
+			CF_Availability::get_month_availability(
+				absint( $request->get_param( 'service_id' ) ),
+				sanitize_text_field( (string) $request->get_param( 'month' ) ),
+				absint( $request->get_param( 'employee_id' ) ),
+				$extras,
+				max( 1, absint( $request->get_param( 'persons' ) ) )
 			)
 		);
 	}

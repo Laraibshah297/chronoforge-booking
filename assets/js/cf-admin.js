@@ -6,6 +6,13 @@
 (function () {
 	'use strict';
 
+	const i18n = (window.wp && window.wp.i18n) ? window.wp.i18n : null;
+	const __ = i18n ? i18n.__ : (text) => text;
+	const sprintf = i18n ? i18n.sprintf : (fmt, ...args) => {
+		let i = 0;
+		return String(fmt).replace(/%(\d+\$)?[sd]/g, () => String(args[i++]));
+	};
+
 	const cfg = window.ChronoForgeAdmin || {
 		restUrl: '/wp-json/chronoforge/v1',
 		nonce: '',
@@ -58,7 +65,7 @@
 			data = {};
 		}
 		if (!res.ok) {
-			throw new Error(data.message || 'Request failed (HTTP ' + res.status + ')');
+			throw new Error(data.message || __('Request failed (HTTP ', 'chronoforge-booking') + res.status + ')');
 		}
 		return data;
 	}
@@ -76,14 +83,14 @@
 
 	const navItems = [
 		{ id: 'dashboard', label: 'Dashboard', icon: SVG.dashboard },
-		{ id: 'calendar', label: 'Schedule Calendar', icon: SVG.calendar },
+		{ id: 'calendar', label: __('Schedule Calendar', 'chronoforge-booking'), icon: SVG.calendar },
 		{ id: 'appointments', label: 'Appointments', icon: SVG.appointments },
-		{ id: 'services', label: 'Services & Extras', icon: SVG.services },
-		{ id: 'employees', label: 'Staff & Shifts', icon: SVG.employees },
-		{ id: 'events', label: 'Events & Workshops', icon: SVG.events },
-		{ id: 'customers', label: 'Customers CRM', icon: SVG.customers },
-		{ id: 'coupons', label: 'Coupons & Payments', icon: SVG.coupons },
-		{ id: 'settings', label: 'Settings & Gateways', icon: SVG.settings },
+		{ id: 'services', label: __('Services & Extras', 'chronoforge-booking'), icon: SVG.services },
+		{ id: 'employees', label: __('Staff & Shifts', 'chronoforge-booking'), icon: SVG.employees },
+		{ id: 'events', label: __('Events & Workshops', 'chronoforge-booking'), icon: SVG.events },
+		{ id: 'customers', label: __('Customers CRM', 'chronoforge-booking'), icon: SVG.customers },
+		{ id: 'coupons', label: __('Coupons & Payments', 'chronoforge-booking'), icon: SVG.coupons },
+		{ id: 'settings', label: __('Settings & Gateways', 'chronoforge-booking'), icon: SVG.settings },
 	];
 
 	let activeTab = root.dataset.initialTab || 'dashboard';
@@ -109,7 +116,7 @@
 	}
 
 	async function renderApp() {
-		let mainHtml = '<p>Loading workspace...</p>';
+		let mainHtml = '<p>' + esc(__('Loading workspace...', 'chronoforge-booking')) + '</p>';
 
 		try {
 			if (activeTab === 'dashboard') {
@@ -118,18 +125,18 @@
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Executive Command Center</h1>
-							<p class="cf-admin-topbar-sub">Real-time operational metrics, revenue performance, and upcoming schedule.</p>
+							<h1>${esc(__('Executive Command Center', 'chronoforge-booking'))}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Real-time operational metrics, revenue performance, and upcoming schedule.', 'chronoforge-booking'))}</p>
 						</div>
 						<div style="display:flex;gap:10px;">
-							<button type="button" class="cf-admin-btn cf-admin-btn-primary" data-switch-tab="calendar">+ New Appointment</button>
-							<button type="button" class="cf-admin-btn cf-admin-btn-ghost" data-switch-tab="settings">Stripe & PayPal Keys</button>
+							<button type="button" class="cf-admin-btn cf-admin-btn-primary" data-switch-tab="calendar">${esc(__('+ New Appointment', 'chronoforge-booking'))}</button>
+							<button type="button" class="cf-admin-btn cf-admin-btn-ghost" data-switch-tab="settings">${esc(__('Stripe & PayPal Keys', 'chronoforge-booking'))}</button>
 						</div>
 					</div>
 					<div class="cf-kpi-grid">
 						<div class="cf-kpi-card">
 							<div class="cf-kpi-top">
-								<span class="cf-kpi-label">Booked Revenue</span>
+								<span class="cf-kpi-label">${esc(__('Booked Revenue', 'chronoforge-booking'))}</span>
 								<span class="cf-kpi-icon">${SVG.coupons}</span>
 							</div>
 							<div class="cf-kpi-value">${money(k.total_revenue)}</div>
@@ -137,7 +144,7 @@
 						</div>
 						<div class="cf-kpi-card">
 							<div class="cf-kpi-top">
-								<span class="cf-kpi-label">Confirmed Sessions</span>
+								<span class="cf-kpi-label">${esc(__('Confirmed Sessions', 'chronoforge-booking'))}</span>
 								<span class="cf-kpi-icon">${SVG.calendar}</span>
 							</div>
 							<div class="cf-kpi-value">${esc(k.confirmed_count)}</div>
@@ -145,7 +152,7 @@
 						</div>
 						<div class="cf-kpi-card">
 							<div class="cf-kpi-top">
-								<span class="cf-kpi-label">Active CRM Clients</span>
+								<span class="cf-kpi-label">${esc(__('Active CRM Clients', 'chronoforge-booking'))}</span>
 								<span class="cf-kpi-icon">${SVG.customers}</span>
 							</div>
 							<div class="cf-kpi-value">${esc(k.total_customers)}</div>
@@ -153,30 +160,30 @@
 						</div>
 						<div class="cf-kpi-card">
 							<div class="cf-kpi-top">
-								<span class="cf-kpi-label">Smart Waitlist</span>
+								<span class="cf-kpi-label">${esc(__('Smart Waitlist', 'chronoforge-booking'))}</span>
 								<span class="cf-kpi-icon">${SVG.services}</span>
 							</div>
 							<div class="cf-kpi-value">${esc(k.active_waitlist)}</div>
-							<div class="cf-kpi-sub">Auto-Fill Protection Active</div>
+							<div class="cf-kpi-sub">${esc(__('Auto-Fill Protection Active', 'chronoforge-booking'))}</div>
 						</div>
 					</div>
 
 					<div class="cf-panel">
 						<div class="cf-panel-header">
-							<h3 class="cf-panel-title">Upcoming & Recent Appointments</h3>
-							<button type="button" class="cf-admin-btn cf-admin-btn-ghost" data-switch-tab="appointments">Manage All</button>
+							<h3 class="cf-panel-title">${esc(__('Upcoming & Recent Appointments', 'chronoforge-booking'))}</h3>
+							<button type="button" class="cf-admin-btn cf-admin-btn-ghost" data-switch-tab="appointments">${esc(__('Manage All', 'chronoforge-booking'))}</button>
 						</div>
 						<table class="cf-table">
 							<thead>
 								<tr>
-									<th>Reference</th>
-									<th>Date & Time</th>
-									<th>Client</th>
-									<th>Service</th>
-									<th>Specialist</th>
-									<th>Amount</th>
-									<th>Gateway</th>
-									<th>Status</th>
+									<th>${esc(__('Reference', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Date & Time', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Client', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Service', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Specialist', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Amount', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Gateway', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Status', 'chronoforge-booking'))}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -207,15 +214,15 @@
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>${activeTab === 'calendar' ? 'Visual Weekly Schedule Calendar' : 'Appointments Management'}</h1>
-							<p class="cf-admin-topbar-sub">Inspect specialist timelines, create walk-in bookings, or update appointment status.</p>
+							<h1>${activeTab === 'calendar' ? __('Visual Weekly Schedule Calendar', 'chronoforge-booking') : __('Appointments Management', 'chronoforge-booking')}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Inspect specialist timelines, create walk-in bookings, or update appointment status.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 
 					${activeTab === 'calendar' ? `
 						<div class="cf-panel">
 							<div class="cf-panel-header">
-								<h3 class="cf-panel-title">Weekly Specialist Timeline</h3>
+								<h3 class="cf-panel-title">${esc(__('Weekly Specialist Timeline', 'chronoforge-booking'))}</h3>
 							</div>
 							<div class="cf-week-timeline">
 									${[0, 1, 2, 3, 4, 5, 6].map((offset) => {
@@ -248,40 +255,40 @@
 
 					<div class="cf-panel">
 						<div class="cf-panel-header">
-							<h3 class="cf-panel-title">Schedule Walk-In / Manual Appointment</h3>
+							<h3 class="cf-panel-title">${esc(__('Schedule Walk-In / Manual Appointment', 'chronoforge-booking'))}</h3>
 						</div>
 						<div class="cf-admin-form-grid">
 							<div class="cf-admin-field">
-								<label>Service</label>
+								<label>${esc(__('Service', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-adm-srv">
 									${(catalog.services || []).map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${money(s.price)})</option>`).join('')}
 								</select>
 							</div>
 							<div class="cf-admin-field">
-								<label>Specialist</label>
+								<label>${esc(__('Specialist', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-adm-emp">
-									<option value="0">Any Available Specialist</option>
+									<option value="0">${esc(__('Any Available Specialist', 'chronoforge-booking'))}</option>
 									${(catalog.employees || []).map((e) => `<option value="${esc(e.id)}">${esc(e.first_name)} ${esc(e.last_name)}</option>`).join('')}
 								</select>
 							</div>
 							<div class="cf-admin-field">
-								<label>Date</label>
+								<label>${esc(__('Date', 'chronoforge-booking'))}</label>
 								<input type="date" class="cf-admin-input" id="cf-adm-date" value="${esc(new Date(Date.now() + 86400000).toISOString().split('T')[0])}" />
 							</div>
 							<div class="cf-admin-field">
-								<label>Start Time</label>
+								<label>${esc(__('Start Time', 'chronoforge-booking'))}</label>
 								<input type="time" class="cf-admin-input" id="cf-adm-time" value="11:00" />
 							</div>
 							<div class="cf-admin-field">
-								<label>Client Full Name *</label>
-								<input type="text" class="cf-admin-input" id="cf-adm-fname" placeholder="Jordan Vance" />
+								<label>${esc(__('Client Full Name *', 'chronoforge-booking'))}</label>
+								<input type="text" class="cf-admin-input" id="cf-adm-fname" placeholder="${esc(__('Jordan Vance', 'chronoforge-booking'))}" />
 							</div>
 							<div class="cf-admin-field">
-								<label>Client Email *</label>
-								<input type="email" class="cf-admin-input" id="cf-adm-email" placeholder="jordan@example.com" />
+								<label>${esc(__('Client Email *', 'chronoforge-booking'))}</label>
+								<input type="email" class="cf-admin-input" id="cf-adm-email" placeholder="${esc(__('jordan@example.com', 'chronoforge-booking'))}" />
 							</div>
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-adm-create-appt-btn">+ Create Booking</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-adm-create-appt-btn">${esc(__('+ Create Booking', 'chronoforge-booking'))}</button>
 					</div>
 
 					<div class="cf-panel">
@@ -291,14 +298,14 @@
 						<table class="cf-table">
 							<thead>
 								<tr>
-									<th>Code</th>
-									<th>Date & Time</th>
-									<th>Client</th>
-									<th>Service & Specialist</th>
-									<th>Total / Paid</th>
-									<th>Payment</th>
-									<th>Status</th>
-									<th>Actions</th>
+									<th>${esc(__('Code', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Date & Time', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Client', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Service & Specialist', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Total / Paid', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Payment', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Status', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Actions', 'chronoforge-booking'))}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -313,13 +320,13 @@
 											<td>${statusPill(a.status)}</td>
 											<td>
 												<select class="cf-admin-select cf-appt-status-sel" data-id="${esc(a.id)}" style="padding:5px 8px;font-size:12px;">
-													${a.status === 'pending' ? '<option value="pending" selected disabled>Awaiting payment</option>' : ''}
-													<option value="confirmed" ${a.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
-												<option value="completed" ${a.status === 'completed' ? 'selected' : ''}>Completed</option>
-												<option value="no_show" ${a.status === 'no_show' ? 'selected' : ''}>No-Show</option>
+													${a.status === 'pending' ? '<option value="pending" selected disabled>' + esc(__('Awaiting payment', 'chronoforge-booking')) + '</option>' : ''}
+													<option value="confirmed" ${a.status === 'confirmed' ? 'selected' : ''}>${esc(__('Confirmed', 'chronoforge-booking'))}</option>
+												<option value="completed" ${a.status === 'completed' ? 'selected' : ''}>${esc(__('Completed', 'chronoforge-booking'))}</option>
+												<option value="no_show" ${a.status === 'no_show' ? 'selected' : ''}>${esc(__('No-Show', 'chronoforge-booking'))}</option>
 												<option value="cancelled" ${a.status === 'cancelled' ? 'selected' : ''}>Cancelled (Auto-Waitlist)</option>
 											</select>
-												${a.payment_status !== 'paid' && a.payment_status !== 'refunded' && a.status !== 'cancelled' && Number(a.total_amount) > Number(a.paid_amount) ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-mark-paid-btn" data-id="${esc(a.id)}" title="Record the remaining balance as paid on site" style="padding:5px 9px;font-size:11px;margin-top:4px;">Mark Balance Paid</button>` : ''}
+												${a.payment_status !== 'paid' && a.payment_status !== 'refunded' && a.status !== 'cancelled' && Number(a.total_amount) > Number(a.paid_amount) ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-mark-paid-btn" data-id="${esc(a.id)}" title="${esc(__('Record the remaining balance as paid on site', 'chronoforge-booking'))}" style="padding:5px 9px;font-size:11px;margin-top:4px;">${esc(__('Mark Balance Paid', 'chronoforge-booking'))}</button>` : ''}
 										</td>
 									</tr>
 								`).join('')}
@@ -336,17 +343,17 @@
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Services, Buffers, Deposits & Add-On Extras</h1>
-							<p class="cf-admin-topbar-sub">Configure service durations, prep buffers, partial deposit rules, and optional add-ons.</p>
+							<h1>${esc(__('Services, Buffers, Deposits & Add-On Extras', 'chronoforge-booking'))}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Configure service durations, prep buffers, partial deposit rules, and optional add-ons.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Create New Bookable Service</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Create New Bookable Service', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>Service Title *</label><input type="text" class="cf-admin-input" id="cf-srv-name" placeholder="Executive Strategy Consultation" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Service Title *', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-srv-name" placeholder="${esc(__('Executive Strategy Consultation', 'chronoforge-booking'))}" /></div>
 							<div class="cf-admin-field">
-								<label>Category</label>
+								<label>${esc(__('Category', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-srv-cat">
 									${categories.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
 								</select>
@@ -355,18 +362,18 @@
 							<div class="cf-admin-field"><label>Buffer After (Mins)</label><input type="number" class="cf-admin-input" id="cf-srv-buf" value="15" /></div>
 							<div class="cf-admin-field"><label>Price (${esc(cfg.currencySymbol)})</label><input type="number" step="0.01" class="cf-admin-input" id="cf-srv-price" value="150" /></div>
 							<div class="cf-admin-field">
-								<label>Deposit Rule</label>
+								<label>${esc(__('Deposit Rule', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-srv-deptype">
 									<option value="none">No Deposit (Full Amount)</option>
 									<option value="percentage">Percentage (%) Deposit</option>
-									<option value="fixed">Fixed Deposit Amount</option>
+									<option value="fixed">${esc(__('Fixed Deposit Amount', 'chronoforge-booking'))}</option>
 								</select>
 							</div>
-							<div class="cf-admin-field"><label>Deposit Value</label><input type="number" step="0.01" class="cf-admin-input" id="cf-srv-depval" value="30" /></div>
-							<div class="cf-admin-field"><label>Max Group Capacity</label><input type="number" class="cf-admin-input" id="cf-srv-cap" value="1" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Deposit Value', 'chronoforge-booking'))}</label><input type="number" step="0.01" class="cf-admin-input" id="cf-srv-depval" value="30" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Max Group Capacity', 'chronoforge-booking'))}</label><input type="number" class="cf-admin-input" id="cf-srv-cap" value="1" /></div>
 						</div>
-						<div class="cf-admin-field"><label>Service Description</label><input type="text" class="cf-admin-input" id="cf-srv-desc" placeholder="Describe deliverables and session format..." /></div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-srv-btn">+ Publish Service</button>
+						<div class="cf-admin-field"><label>${esc(__('Service Description', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-srv-desc" placeholder="${esc(__('Describe deliverables and session format...', 'chronoforge-booking'))}" /></div>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-srv-btn">${esc(__('+ Publish Service', 'chronoforge-booking'))}</button>
 					</div>
 
 					<div class="cf-panel">
@@ -374,13 +381,13 @@
 						<table class="cf-table">
 							<thead>
 								<tr>
-									<th>ID</th>
-									<th>Service Name</th>
-									<th>Duration & Buffer</th>
-									<th>Price</th>
-									<th>Deposit Rule</th>
-									<th>Capacity</th>
-									<th>Action</th>
+									<th>${esc(__('ID', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Service Name', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Duration & Buffer', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Price', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Deposit Rule', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Capacity', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Action', 'chronoforge-booking'))}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -390,9 +397,9 @@
 										<td><strong>${esc(s.name)}</strong><br/><small style="color:#64748b;">${esc(s.description)}</small></td>
 										<td>${esc(s.duration)}m (+${esc(s.buffer_after)}m buffer)</td>
 										<td><strong>${money(s.price)}</strong></td>
-										<td>${s.deposit_type === 'none' ? 'Full Payment' : `${esc(s.deposit_type)}: ${esc(s.deposit_amount)}`}</td>
+										<td>${s.deposit_type === 'none' ? __('Full Payment', 'chronoforge-booking') : `${esc(s.deposit_type)}: ${esc(s.deposit_amount)}`}</td>
 										<td>${esc(s.max_capacity)} guest(s)</td>
-										<td><button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-srv-btn" data-id="${esc(s.id)}" style="padding:5px 10px;font-size:12px;">Delete</button></td>
+										<td><button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-srv-btn" data-id="${esc(s.id)}" style="padding:5px 10px;font-size:12px;">${esc(__('Delete', 'chronoforge-booking'))}</button></td>
 									</tr>
 								`).join('')}
 							</tbody>
@@ -403,16 +410,16 @@
 						<div class="cf-panel-header"><h3 class="cf-panel-title">Service Extras & Add-Ons (${extras.length})</h3></div>
 						<div class="cf-admin-form-grid" style="margin-bottom:12px;">
 							<div class="cf-admin-field">
-								<label>Attach to Service</label>
+								<label>${esc(__('Attach to Service', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-ext-srv">
 									${services.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}
 								</select>
 							</div>
-							<div class="cf-admin-field"><label>Extra Title</label><input type="text" class="cf-admin-input" id="cf-ext-name" placeholder="Priority Action Roadmap (+15m)" /></div>
-							<div class="cf-admin-field"><label>Extra Price</label><input type="number" step="0.01" class="cf-admin-input" id="cf-ext-price" value="35" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Extra Title', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-ext-name" placeholder="${esc(__('Priority Action Roadmap (+15m)', 'chronoforge-booking'))}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Extra Price', 'chronoforge-booking'))}</label><input type="number" step="0.01" class="cf-admin-input" id="cf-ext-price" value="35" /></div>
 							<div class="cf-admin-field"><label>Extra Duration (Mins)</label><input type="number" class="cf-admin-input" id="cf-ext-dur" value="15" /></div>
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-ext-btn">+ Add Service Extra</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-ext-btn">${esc(__('+ Add Service Extra', 'chronoforge-booking'))}</button>
 					</div>
 				`;
 			} else if (activeTab === 'employees') {
@@ -422,21 +429,21 @@
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Specialists, Staff Roster & Shift Schedules</h1>
-							<p class="cf-admin-topbar-sub">Manage practitioner profiles, working shift hours, break windows, and front-end portal access.</p>
+							<h1>${esc(__('Specialists, Staff Roster & Shift Schedules', 'chronoforge-booking'))}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Manage practitioner profiles, working shift hours, break windows, and front-end portal access.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Add New Specialist / Staff Member</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Add New Specialist / Staff Member', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>First Name *</label><input type="text" class="cf-admin-input" id="cf-emp-fname" placeholder="Dr. Liam" /></div>
-							<div class="cf-admin-field"><label>Last Name *</label><input type="text" class="cf-admin-input" id="cf-emp-lname" placeholder="Chen" /></div>
-							<div class="cf-admin-field"><label>Email *</label><input type="email" class="cf-admin-input" id="cf-emp-email" placeholder="liam@laraibshahzad.com" /></div>
-							<div class="cf-admin-field"><label>Role / Title</label><input type="text" class="cf-admin-input" id="cf-emp-title" placeholder="Principal Specialist" /></div>
+							<div class="cf-admin-field"><label>${esc(__('First Name *', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-emp-fname" placeholder="${esc(__('Dr. Liam', 'chronoforge-booking'))}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Last Name *', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-emp-lname" placeholder="${esc(__('Chen', 'chronoforge-booking'))}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Email *', 'chronoforge-booking'))}</label><input type="email" class="cf-admin-input" id="cf-emp-email" placeholder="${esc(__('liam@laraibshahzad.com', 'chronoforge-booking'))}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Role / Title', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-emp-title" placeholder="${esc(__('Principal Specialist', 'chronoforge-booking'))}" /></div>
 							<div class="cf-admin-field"><label>Shift Start (Mon–Sat)</label><input type="time" class="cf-admin-input" id="cf-emp-start" value="09:00" /></div>
 							<div class="cf-admin-field"><label>Shift End (Mon–Sat)</label><input type="time" class="cf-admin-input" id="cf-emp-end" value="18:00" /></div>
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-emp-btn">+ Save Staff Member</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-emp-btn">${esc(__('+ Save Staff Member', 'chronoforge-booking'))}</button>
 					</div>
 
 					<div class="cf-panel">
@@ -444,13 +451,13 @@
 						<table class="cf-table">
 							<thead>
 								<tr>
-									<th>ID</th>
-									<th>Specialist & Role</th>
-									<th>Email</th>
-										<th>Weekly Working Hours</th>
-										<th>Staff Portal</th>
-										<th>Status</th>
-										<th>Action</th>
+									<th>${esc(__('ID', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Specialist & Role', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Email', 'chronoforge-booking'))}</th>
+										<th>${esc(__('Weekly Working Hours', 'chronoforge-booking'))}</th>
+										<th>${esc(__('Staff Portal', 'chronoforge-booking'))}</th>
+										<th>${esc(__('Status', 'chronoforge-booking'))}</th>
+										<th>${esc(__('Action', 'chronoforge-booking'))}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -462,9 +469,9 @@
 											<td><strong>${esc(e.first_name)} ${esc(e.last_name)}</strong><br/><small style="color:#64748b;">${esc(e.title)}</small></td>
 											<td>${esc(e.email)}</td>
 											<td>Mon–Sat: ${esc(mon.start_time.slice(0, 5))} – ${esc(mon.end_time.slice(0, 5))} (Break 13:00–14:00)</td>
-											<td>${e.portal_link ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-copy-link-btn" data-link="${esc(e.portal_link)}" style="padding:5px 10px;font-size:12px;">Copy private link</button>` : '<small style="color:#64748b;">Set the Staff Portal page URL in Settings</small>'}</td>
+											<td>${e.portal_link ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-copy-link-btn" data-link="${esc(e.portal_link)}" style="padding:5px 10px;font-size:12px;">${esc(__('Copy private link', 'chronoforge-booking'))}</button>` : '<small style="color:#64748b;">' + esc(__('Set the Staff Portal page URL in Settings', 'chronoforge-booking')) + '</small>'}</td>
 											<td>${statusPill(e.status)}</td>
-											<td><button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-emp-btn" data-id="${esc(e.id)}" style="padding:5px 10px;font-size:12px;">Remove</button></td>
+											<td><button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-emp-btn" data-id="${esc(e.id)}" style="padding:5px 10px;font-size:12px;">${esc(__('Remove', 'chronoforge-booking'))}</button></td>
 										</tr>
 									`;
 								}).join('')}
@@ -479,33 +486,33 @@
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Events, Seminars & Multi-Seat Workshops</h1>
-							<p class="cf-admin-topbar-sub">Manage ticketed group workshops, live seat capacity counters, and event schedules.</p>
+							<h1>${esc(__('Events, Seminars & Multi-Seat Workshops', 'chronoforge-booking'))}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Manage ticketed group workshops, live seat capacity counters, and event schedules.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Publish New Workshop / Event</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Publish New Workshop / Event', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>Event Title *</label><input type="text" class="cf-admin-input" id="cf-ev-title" placeholder="Executive Systems Masterclass" /></div>
-							<div class="cf-admin-field"><label>Event Date</label><input type="date" class="cf-admin-input" id="cf-ev-date" value="${esc(new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0])}" /></div>
-							<div class="cf-admin-field"><label>Start Time</label><input type="time" class="cf-admin-input" id="cf-ev-start" value="14:00" /></div>
-							<div class="cf-admin-field"><label>End Time</label><input type="time" class="cf-admin-input" id="cf-ev-end" value="17:00" /></div>
-							<div class="cf-admin-field"><label>Ticket Price</label><input type="number" step="0.01" class="cf-admin-input" id="cf-ev-price" value="79" /></div>
-							<div class="cf-admin-field"><label>Max Seat Capacity</label><input type="number" class="cf-admin-input" id="cf-ev-cap" value="30" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Event Title *', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-ev-title" placeholder="${esc(__('Executive Systems Masterclass', 'chronoforge-booking'))}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Event Date', 'chronoforge-booking'))}</label><input type="date" class="cf-admin-input" id="cf-ev-date" value="${esc(new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0])}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Start Time', 'chronoforge-booking'))}</label><input type="time" class="cf-admin-input" id="cf-ev-start" value="14:00" /></div>
+							<div class="cf-admin-field"><label>${esc(__('End Time', 'chronoforge-booking'))}</label><input type="time" class="cf-admin-input" id="cf-ev-end" value="17:00" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Ticket Price', 'chronoforge-booking'))}</label><input type="number" step="0.01" class="cf-admin-input" id="cf-ev-price" value="79" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Max Seat Capacity', 'chronoforge-booking'))}</label><input type="number" class="cf-admin-input" id="cf-ev-cap" value="30" /></div>
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-ev-btn">+ Publish Event</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-ev-btn">${esc(__('+ Publish Event', 'chronoforge-booking'))}</button>
 					</div>
 
 					<div class="cf-panel">
 						<table class="cf-table">
 							<thead>
 								<tr>
-									<th>Event Title</th>
-									<th>Date & Time</th>
-									<th>Ticket Price</th>
-									<th>Seats Reserved</th>
-									<th>Status</th>
-									<th>Actions</th>
+									<th>${esc(__('Event Title', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Date & Time', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Ticket Price', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Seats Reserved', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Status', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Actions', 'chronoforge-booking'))}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -520,14 +527,14 @@
 											<td>${statusPill(ev.status)}</td>
 											<td style="white-space:nowrap;">
 												<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-toggle-att-btn" data-id="${esc(ev.id)}" style="padding:5px 10px;font-size:12px;">Attendees (${attendees.length})</button>
-												<button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-ev-btn" data-id="${esc(ev.id)}" style="padding:5px 10px;font-size:12px;">Delete</button>
+												<button type="button" class="cf-admin-btn cf-admin-btn-danger cf-del-ev-btn" data-id="${esc(ev.id)}" style="padding:5px 10px;font-size:12px;">${esc(__('Delete', 'chronoforge-booking'))}</button>
 											</td>
 										</tr>
 										<tr class="cf-att-row" data-att-for="${esc(ev.id)}" style="display:none;">
 											<td colspan="6">
-												${attendees.length === 0 ? '<small style="color:#64748b;">No attendees yet.</small>' : `
+												${attendees.length === 0 ? '<small style="color:#64748b;">' + esc(__('No attendees yet.', 'chronoforge-booking')) + '</small>' : `
 													<table class="cf-table" style="margin:0;">
-														<thead><tr><th>Ticket</th><th>Attendee</th><th>Seats</th><th>Paid</th><th>Payment</th><th>Status</th></tr></thead>
+														<thead><tr><th>${esc(__('Ticket', 'chronoforge-booking'))}</th><th>${esc(__('Attendee', 'chronoforge-booking'))}</th><th>${esc(__('Seats', 'chronoforge-booking'))}</th><th>${esc(__('Paid', 'chronoforge-booking'))}</th><th>${esc(__('Payment', 'chronoforge-booking'))}</th><th>${esc(__('Status', 'chronoforge-booking'))}</th></tr></thead>
 														<tbody>
 															${attendees.map((a) => `
 																<tr>
@@ -558,19 +565,19 @@
 					<div class="cf-admin-topbar">
 						<div>
 							<h1>Customers CRM Directory (${customers.length})</h1>
-							<p class="cf-admin-topbar-sub">Client contact profiles, timezone preferences, lifetime spend, and attendance history.</p>
+							<p class="cf-admin-topbar-sub">${esc(__('Client contact profiles, timezone preferences, lifetime spend, and attendance history.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 					<div class="cf-panel">
 						<table class="cf-table">
 							<thead>
 								<tr>
-									<th>Client Name</th>
-									<th>Email & Phone</th>
-									<th>Timezone</th>
-									<th>Total Bookings</th>
-									<th>Lifetime Value</th>
-									<th>No-Shows</th>
+									<th>${esc(__('Client Name', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Email & Phone', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Timezone', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Total Bookings', 'chronoforge-booking'))}</th>
+									<th>${esc(__('Lifetime Value', 'chronoforge-booking'))}</th>
+									<th>${esc(__('No-Shows', 'chronoforge-booking'))}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -597,27 +604,27 @@
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Promotional Coupons & Financial Ledger</h1>
-							<p class="cf-admin-topbar-sub">Manage discount promo codes and audit Stripe, PayPal, and On-Site transactions.</p>
+							<h1>${esc(__('Promotional Coupons & Financial Ledger', 'chronoforge-booking'))}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Manage discount promo codes and audit Stripe, PayPal, and On-Site transactions.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Create Discount Coupon Code</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Create Discount Coupon Code', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>Coupon Code</label><input type="text" class="cf-admin-input" id="cf-cp-code" placeholder="SUMMER25" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Coupon Code', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-cp-code" placeholder="${esc(__('SUMMER25', 'chronoforge-booking'))}" /></div>
 							<div class="cf-admin-field">
-								<label>Discount Type</label>
+								<label>${esc(__('Discount Type', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-cp-type">
 									<option value="percentage">Percentage (%)</option>
-									<option value="fixed">Fixed Amount</option>
+									<option value="fixed">${esc(__('Fixed Amount', 'chronoforge-booking'))}</option>
 								</select>
 							</div>
-							<div class="cf-admin-field"><label>Discount Value</label><input type="number" class="cf-admin-input" id="cf-cp-val" value="25" /></div>
-							<div class="cf-admin-field"><label>Max Uses</label><input type="number" class="cf-admin-input" id="cf-cp-max" value="200" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Discount Value', 'chronoforge-booking'))}</label><input type="number" class="cf-admin-input" id="cf-cp-val" value="25" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Max Uses', 'chronoforge-booking'))}</label><input type="number" class="cf-admin-input" id="cf-cp-max" value="200" /></div>
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-cp-btn">+ Save Coupon</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-cp-btn">${esc(__('+ Save Coupon', 'chronoforge-booking'))}</button>
 						<table class="cf-table" style="margin-top:16px;">
-							<thead><tr><th>Code</th><th>Discount</th><th>Redemptions</th><th>Status</th></tr></thead>
+							<thead><tr><th>${esc(__('Code', 'chronoforge-booking'))}</th><th>${esc(__('Discount', 'chronoforge-booking'))}</th><th>${esc(__('Redemptions', 'chronoforge-booking'))}</th><th>${esc(__('Status', 'chronoforge-booking'))}</th></tr></thead>
 							<tbody>
 								${(coupData.coupons || []).map((c) => `
 									<tr>
@@ -632,9 +639,9 @@
 					</div>
 
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Stripe, PayPal & On-Site Transactions Ledger</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Stripe, PayPal & On-Site Transactions Ledger', 'chronoforge-booking'))}</h3></div>
 						<table class="cf-table">
-							<thead><tr><th>ID</th><th>Reference</th><th>Customer</th><th>Gateway</th><th>Transaction ID</th><th>Amount</th><th>Refunded</th><th>Status</th><th>Date</th><th></th></tr></thead>
+							<thead><tr><th>${esc(__('ID', 'chronoforge-booking'))}</th><th>${esc(__('Reference', 'chronoforge-booking'))}</th><th>${esc(__('Customer', 'chronoforge-booking'))}</th><th>${esc(__('Gateway', 'chronoforge-booking'))}</th><th>${esc(__('Transaction ID', 'chronoforge-booking'))}</th><th>${esc(__('Amount', 'chronoforge-booking'))}</th><th>${esc(__('Refunded', 'chronoforge-booking'))}</th><th>${esc(__('Status', 'chronoforge-booking'))}</th><th>${esc(__('Date', 'chronoforge-booking'))}</th><th></th></tr></thead>
 							<tbody>
 								${(payData.payments || []).map((p) => {
 									const refundable = (p.status === 'completed' || p.status === 'partially_refunded') && (p.gateway === 'stripe' || p.gateway === 'paypal') && Number(p.amount) > Number(p.refunded_amount || 0);
@@ -649,7 +656,7 @@
 											<td>${Number(p.refunded_amount) > 0 ? money(p.refunded_amount) : '—'}</td>
 											<td>${statusPill(p.status)}</td>
 											<td><small>${esc(p.created_at || '')}</small></td>
-											<td>${refundable ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-refund-btn" data-id="${esc(p.id)}" data-max="${esc((Number(p.amount) - Number(p.refunded_amount || 0)).toFixed(2))}" style="padding:5px 10px;font-size:12px;">Refund</button>` : ''}</td>
+											<td>${refundable ? `<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-refund-btn" data-id="${esc(p.id)}" data-max="${esc((Number(p.amount) - Number(p.refunded_amount || 0)).toFixed(2))}" style="padding:5px 10px;font-size:12px;">${esc(__('Refund', 'chronoforge-booking'))}</button>` : ''}</td>
 										</tr>
 									`;
 								}).join('')}
@@ -660,13 +667,13 @@
 					<div class="cf-panel">
 						<div class="cf-panel-header"><h3 class="cf-panel-title">Waitlist (${(payData.waitlist || []).length})</h3></div>
 						<table class="cf-table">
-							<thead><tr><th>Name</th><th>Email</th><th>Service</th><th>Desired Date</th><th>Status</th></tr></thead>
+							<thead><tr><th>${esc(__('Name', 'chronoforge-booking'))}</th><th>${esc(__('Email', 'chronoforge-booking'))}</th><th>${esc(__('Service', 'chronoforge-booking'))}</th><th>${esc(__('Desired Date', 'chronoforge-booking'))}</th><th>${esc(__('Status', 'chronoforge-booking'))}</th></tr></thead>
 							<tbody>
 								${(payData.waitlist || []).map((w) => `
 									<tr>
 										<td>${esc(w.customer_name)}</td>
 										<td>${esc(w.customer_email)}</td>
-										<td>${esc(w.service_name || (w.event_id ? 'Event #' + w.event_id : '—'))}</td>
+										<td>${esc(w.service_name || (w.event_id ? __('Event #', 'chronoforge-booking') + w.event_id : '—'))}</td>
 										<td>${esc(w.desired_date)}</td>
 										<td>${statusPill(w.status)}</td>
 									</tr>
@@ -685,44 +692,44 @@
 						<input type="checkbox" id="${id}" ${Number(on) ? 'checked' : ''} /> ${esc(label)}
 					</label>`;
 				const readyPill = (g, enabled) => Number(enabled)
-					? (ready[g] ? '<span class="cf-status-pill cf-status-confirmed">Active</span>' : '<span class="cf-status-pill cf-status-pending">Enabled, keys missing</span>')
-					: '<span class="cf-status-pill cf-status-cancelled">Off</span>';
+					? (ready[g] ? '<span class="cf-status-pill cf-status-confirmed">' + esc(__('Active', 'chronoforge-booking')) + '</span>' : '<span class="cf-status-pill cf-status-pending">' + esc(__('Enabled, keys missing', 'chronoforge-booking')) + '</span>')
+					: '<span class="cf-status-pill cf-status-cancelled">' + esc(__('Off', 'chronoforge-booking')) + '</span>';
 
 				mainHtml = `
 					<div class="cf-admin-topbar">
 						<div>
-							<h1>Settings & Payment Gateways</h1>
-							<p class="cf-admin-topbar-sub">Customers pay you directly through your own Stripe and PayPal accounts, with no extra platform fees.</p>
+							<h1>${esc(__('Settings & Payment Gateways', 'chronoforge-booking'))}</h1>
+							<p class="cf-admin-topbar-sub">${esc(__('Customers pay you directly through your own Stripe and PayPal accounts, with no extra platform fees.', 'chronoforge-booking'))}</p>
 						</div>
 					</div>
 
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Business & Brand</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Business & Brand', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
-							<div class="cf-admin-field"><label>Business Name</label><input type="text" class="cf-admin-input" id="cf-set-bname" value="${esc(s.business_name)}" /></div>
-							<div class="cf-admin-field"><label>Notification Email</label><input type="email" class="cf-admin-input" id="cf-set-bemail" value="${esc(s.business_email)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Business Name', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-set-bname" value="${esc(s.business_name)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Notification Email', 'chronoforge-booking'))}</label><input type="email" class="cf-admin-input" id="cf-set-bemail" value="${esc(s.business_email)}" /></div>
 							<div class="cf-admin-field"><label>Currency Code (ISO, e.g. USD, EUR, GBP, PKR, AED)</label><input type="text" maxlength="3" class="cf-admin-input" id="cf-set-curr" value="${esc(s.currency)}" /></div>
-							<div class="cf-admin-field"><label>Currency Symbol</label><input type="text" class="cf-admin-input" id="cf-set-sym" value="${esc(s.currency_symbol)}" /></div>
-							<div class="cf-admin-field"><label>Brand Accent Color</label><input type="text" class="cf-admin-input" id="cf-set-accent" value="${esc(s.accent_color)}" /></div>
-							<div class="cf-admin-field"><label>Outgoing Webhook URL (n8n / Make / Zapier)</label><input type="url" class="cf-admin-input" id="cf-set-webhook" value="${esc(s.outgoing_webhook_url)}" placeholder="https://..." /></div>
+							<div class="cf-admin-field"><label>${esc(__('Currency Symbol', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-set-sym" value="${esc(s.currency_symbol)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Brand Accent Color', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-set-accent" value="${esc(s.accent_color)}" /></div>
+							<div class="cf-admin-field"><label>Outgoing Webhook URL (n8n / Make / Zapier)</label><input type="url" class="cf-admin-input" id="cf-set-webhook" value="${esc(s.outgoing_webhook_url)}" placeholder="${esc(__('https://...', 'chronoforge-booking'))}" /></div>
 						</div>
 					</div>
 
 					<div class="cf-panel">
-						<div class="cf-panel-header"><h3 class="cf-panel-title">Booking Rules & Pages</h3></div>
+						<div class="cf-panel-header"><h3 class="cf-panel-title">${esc(__('Booking Rules & Pages', 'chronoforge-booking'))}</h3></div>
 						<div class="cf-admin-form-grid">
 							<div class="cf-admin-field"><label>Hold unpaid online bookings for (minutes, 30 to 1380)</label><input type="number" min="30" max="1380" class="cf-admin-input" id="cf-set-hold" value="${esc(s.payment_hold_minutes)}" /></div>
 							<div class="cf-admin-field"><label>Customers can cancel or reschedule up to (hours before)</label><input type="number" min="0" class="cf-admin-input" id="cf-set-notice" value="${esc(s.min_Cancel_notice_hours)}" /></div>
-							<div class="cf-admin-field"><label>Customer Portal page URL ([chronoforge_customer_portal])</label><input type="url" class="cf-admin-input" id="cf-set-cportal" value="${esc(s.customer_portal_url)}" placeholder="https://your-site.com/manage-booking/" /></div>
-							<div class="cf-admin-field"><label>Staff Portal page URL ([chronoforge_staff_portal])</label><input type="url" class="cf-admin-input" id="cf-set-sportal" value="${esc(s.staff_portal_url)}" placeholder="https://your-site.com/staff/" /></div>
+							<div class="cf-admin-field"><label>Customer Portal page URL ([chronoforge_customer_portal])</label><input type="url" class="cf-admin-input" id="cf-set-cportal" value="${esc(s.customer_portal_url)}" placeholder="${esc(__('https://your-site.com/manage-booking/', 'chronoforge-booking'))}" /></div>
+							<div class="cf-admin-field"><label>Staff Portal page URL ([chronoforge_staff_portal])</label><input type="url" class="cf-admin-input" id="cf-set-sportal" value="${esc(s.staff_portal_url)}" placeholder="${esc(__('https://your-site.com/staff/', 'chronoforge-booking'))}" /></div>
 						</div>
-						${toggle('cf-set-adminmail', s.admin_notifications, 'Email me when a booking is made or a payment needs review')}
+						${toggle('cf-set-adminmail', s.admin_notifications, __('Email me when a booking is made or a payment needs review', 'chronoforge-booking'))}
 					</div>
 
 					<div class="cf-panel" id="cf-gw-stripe">
 						<div class="cf-panel-header">
 							<h3 class="cf-panel-title">Stripe ${readyPill('stripe', s.stripe_enabled)}</h3>
-							${toggle('cf-set-sen', s.stripe_enabled, 'Accept card payments with Stripe')}
+							${toggle('cf-set-sen', s.stripe_enabled, __('Accept card payments with Stripe', 'chronoforge-booking'))}
 						</div>
 						<div class="cf-admin-form-grid">
 							<div class="cf-admin-field"><label>Publishable Key (pk_test_… / pk_live_…)</label><input type="text" class="cf-admin-input" id="cf-set-spk" value="${esc(s.stripe_publishable_key)}" /></div>
@@ -730,47 +737,47 @@
 							<div class="cf-admin-field"><label>Webhook Signing Secret (whsec_…)</label><input type="password" autocomplete="new-password" class="cf-admin-input" id="cf-set-swh" value="${esc(s.stripe_webhook_secret)}" /></div>
 						</div>
 						<div style="font-size:12.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:8px 0 12px 0;">
-							<strong>Webhook setup:</strong> in Stripe Dashboard → Developers → Webhooks, add the endpoint
+							<strong>${esc(__('Webhook setup:', 'chronoforge-booking'))}</strong> in Stripe Dashboard → Developers → Webhooks, add the endpoint
 							<code style="user-select:all;">${esc(hooks.stripe || '')}</code> and select the events
-							<code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>,
-							<code>checkout.session.async_payment_failed</code>, <code>checkout.session.expired</code> and <code>charge.refunded</code>.
+							<code>${esc(__('checkout.session.completed', 'chronoforge-booking'))}</code>, <code>${esc(__('checkout.session.async_payment_succeeded', 'chronoforge-booking'))}</code>,
+							<code>${esc(__('checkout.session.async_payment_failed', 'chronoforge-booking'))}</code>, <code>${esc(__('checkout.session.expired', 'chronoforge-booking'))}</code> ${esc(__('and', 'chronoforge-booking'))} <code>${esc(__('charge.refunded', 'chronoforge-booking'))}</code>.
 							Then paste its signing secret above.
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="stripe">Test Stripe Connection</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="stripe">${esc(__('Test Stripe Connection', 'chronoforge-booking'))}</button>
 					</div>
 
 					<div class="cf-panel" id="cf-gw-paypal">
 						<div class="cf-panel-header">
 							<h3 class="cf-panel-title">PayPal ${readyPill('paypal', s.paypal_enabled)}</h3>
-							${toggle('cf-set-pen', s.paypal_enabled, 'Accept PayPal payments')}
+							${toggle('cf-set-pen', s.paypal_enabled, __('Accept PayPal payments', 'chronoforge-booking'))}
 						</div>
 						<div class="cf-admin-form-grid">
 							<div class="cf-admin-field">
-								<label>Environment</label>
+								<label>${esc(__('Environment', 'chronoforge-booking'))}</label>
 								<select class="cf-admin-select" id="cf-set-ppmode">
 									<option value="sandbox" ${s.paypal_mode === 'sandbox' ? 'selected' : ''}>Sandbox (testing)</option>
-									<option value="live" ${s.paypal_mode === 'live' ? 'selected' : ''}>Live</option>
+									<option value="live" ${s.paypal_mode === 'live' ? 'selected' : ''}>${esc(__('Live', 'chronoforge-booking'))}</option>
 								</select>
 							</div>
-							<div class="cf-admin-field"><label>Client ID</label><input type="text" class="cf-admin-input" id="cf-set-ppid" value="${esc(s.paypal_client_id)}" /></div>
-							<div class="cf-admin-field"><label>Client Secret</label><input type="password" autocomplete="new-password" class="cf-admin-input" id="cf-set-ppsec" value="${esc(s.paypal_client_secret)}" /></div>
-							<div class="cf-admin-field"><label>Webhook ID</label><input type="text" class="cf-admin-input" id="cf-set-ppwh" value="${esc(s.paypal_webhook_id)}" placeholder="e.g. 8PT597110X687430LKGECATA" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Client ID', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-set-ppid" value="${esc(s.paypal_client_id)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Client Secret', 'chronoforge-booking'))}</label><input type="password" autocomplete="new-password" class="cf-admin-input" id="cf-set-ppsec" value="${esc(s.paypal_client_secret)}" /></div>
+							<div class="cf-admin-field"><label>${esc(__('Webhook ID', 'chronoforge-booking'))}</label><input type="text" class="cf-admin-input" id="cf-set-ppwh" value="${esc(s.paypal_webhook_id)}" placeholder="${esc(__('e.g. 8PT597110X687430LKGECATA', 'chronoforge-booking'))}" /></div>
 						</div>
 						<div style="font-size:12.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin:8px 0 12px 0;">
-							<strong>Webhook setup:</strong> in the PayPal Developer Dashboard → your app → Webhooks, add
+							<strong>${esc(__('Webhook setup:', 'chronoforge-booking'))}</strong> in the PayPal Developer Dashboard → your app → Webhooks, add
 							<code style="user-select:all;">${esc(hooks.paypal || '')}</code> with the events
-							<code>CHECKOUT.ORDER.APPROVED</code>, <code>PAYMENT.CAPTURE.COMPLETED</code>, <code>PAYMENT.CAPTURE.DENIED</code> and <code>PAYMENT.CAPTURE.REFUNDED</code>,
+							<code>${esc(__('CHECKOUT.ORDER.APPROVED', 'chronoforge-booking'))}</code>, <code>${esc(__('PAYMENT.CAPTURE.COMPLETED', 'chronoforge-booking'))}</code>, <code>${esc(__('PAYMENT.CAPTURE.DENIED', 'chronoforge-booking'))}</code> ${esc(__('and', 'chronoforge-booking'))} <code>${esc(__('PAYMENT.CAPTURE.REFUNDED', 'chronoforge-booking'))}</code>,
 							then copy the Webhook ID above.
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="paypal">Test PayPal Connection</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-ghost cf-test-gw-btn" data-gateway="paypal">${esc(__('Test PayPal Connection', 'chronoforge-booking'))}</button>
 					</div>
 
 					<div class="cf-panel">
 						<div class="cf-panel-header">
 							<h3 class="cf-panel-title">Pay at Venue ${readyPill('onsite', s.onsite_enabled)}</h3>
-							${toggle('cf-set-oen', s.onsite_enabled, 'Let customers book now and pay in person')}
+							${toggle('cf-set-oen', s.onsite_enabled, __('Let customers book now and pay in person', 'chronoforge-booking'))}
 						</div>
-						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-settings-btn">Save All Settings</button>
+						<button type="button" class="cf-admin-btn cf-admin-btn-primary" id="cf-save-settings-btn">${esc(__('Save All Settings', 'chronoforge-booking'))}</button>
 					</div>
 				`;
 }
@@ -786,7 +793,7 @@
 							<div class="cf-brand-icon-box">${SVG.calendar}</div>
 							<div>
 								<h2 class="cf-brand-title">ChronoForge</h2>
-								<p class="cf-brand-sub">Enterprise Booking v2.0</p>
+								<p class="cf-brand-sub">${esc(__('Enterprise Booking v2.0', 'chronoforge-booking'))}</p>
 							</div>
 						</div>
 						<nav class="cf-nav-list">
@@ -835,7 +842,7 @@
 				const fullName = root.querySelector('#cf-adm-fname').value.trim();
 				const email = root.querySelector('#cf-adm-email').value.trim();
 				if (!fullName || !email) {
-					setFlash('Enter the client name and email address.', 'error');
+					setFlash(__('Enter the client name and email address.', 'chronoforge-booking'), 'error');
 					renderApp();
 					return;
 				}
@@ -855,14 +862,14 @@
 
 		root.querySelectorAll('.cf-appt-status-sel').forEach((sel) => {
 			sel.addEventListener('change', () => {
-				if (sel.value === 'cancelled' && !window.confirm('Cancel this appointment? The customer will be emailed.')) {
+				if (sel.value === 'cancelled' && !window.confirm(__('Cancel this appointment? The customer will be emailed.', 'chronoforge-booking'))) {
 					renderApp();
 					return;
 				}
 				run(() => api('/admin/appointments/status', {
 					method: 'POST',
 					body: JSON.stringify({ id: parseInt(sel.dataset.id, 10), status: sel.value }),
-				}), 'Appointment status updated.');
+				}), __('Appointment status updated.', 'chronoforge-booking'));
 			});
 		});
 
@@ -871,7 +878,7 @@
 				run(() => api('/admin/appointments/status', {
 					method: 'POST',
 					body: JSON.stringify({ id: parseInt(btn.dataset.id, 10), payment_status: 'paid' }),
-				}), 'Balance recorded as paid on site.');
+				}), __('Balance recorded as paid on site.', 'chronoforge-booking'));
 			});
 		});
 
@@ -891,14 +898,14 @@
 						max_capacity: parseInt(root.querySelector('#cf-srv-cap').value, 10),
 						description: root.querySelector('#cf-srv-desc').value,
 					}),
-				}), 'New service published.');
+				}), __('New service published.', 'chronoforge-booking'));
 			});
 		}
 
 		root.querySelectorAll('.cf-del-srv-btn').forEach((btn) => {
 			btn.addEventListener('click', () => {
-				if (!window.confirm('Delete this service?')) return;
-				run(() => api('/admin/services?id=' + btn.dataset.id, { method: 'DELETE' }), 'Service removed.');
+				if (!window.confirm(__('Delete this service?', 'chronoforge-booking'))) return;
+				run(() => api('/admin/services?id=' + btn.dataset.id, { method: 'DELETE' }), __('Service removed.', 'chronoforge-booking'));
 			});
 		});
 
@@ -913,7 +920,7 @@
 						price: parseFloat(root.querySelector('#cf-ext-price').value),
 						duration: parseInt(root.querySelector('#cf-ext-dur').value, 10),
 					}),
-				}), 'Service extra added.');
+				}), __('Service extra added.', 'chronoforge-booking'));
 			});
 		}
 
@@ -930,14 +937,14 @@
 						shift_start: root.querySelector('#cf-emp-start').value + ':00',
 						shift_end: root.querySelector('#cf-emp-end').value + ':00',
 					}),
-				}), 'Specialist & shift schedule saved.');
+				}), __('Specialist & shift schedule saved.', 'chronoforge-booking'));
 			});
 		}
 
 		root.querySelectorAll('.cf-del-emp-btn').forEach((btn) => {
 			btn.addEventListener('click', () => {
-				if (!window.confirm('Remove this staff member?')) return;
-				run(() => api('/admin/employees?id=' + btn.dataset.id, { method: 'DELETE' }), 'Specialist removed.');
+				if (!window.confirm(__('Remove this staff member?', 'chronoforge-booking'))) return;
+				run(() => api('/admin/employees?id=' + btn.dataset.id, { method: 'DELETE' }), __('Specialist removed.', 'chronoforge-booking'));
 			});
 		});
 
@@ -954,7 +961,7 @@
 						price: parseFloat(root.querySelector('#cf-ev-price').value),
 						max_capacity: parseInt(root.querySelector('#cf-ev-cap').value, 10),
 					}),
-				}), 'Workshop published.');
+				}), __('Workshop published.', 'chronoforge-booking'));
 			});
 		}
 
@@ -969,7 +976,7 @@
 						discount_value: parseFloat(root.querySelector('#cf-cp-val').value),
 						max_uses: parseInt(root.querySelector('#cf-cp-max').value, 10),
 					}),
-				}), 'Coupon code saved.');
+				}), __('Coupon code saved.', 'chronoforge-booking'));
 			});
 		}
 
@@ -1001,7 +1008,7 @@
 						paypal_client_id: root.querySelector('#cf-set-ppid').value,
 						paypal_client_secret: root.querySelector('#cf-set-ppsec').value,
 					}),
-				}), 'Settings saved.');
+				}), __('Settings saved.', 'chronoforge-booking'));
 			});
 		}
 	}
@@ -1028,7 +1035,7 @@
 				if (input === null) return;
 				const amount = parseFloat(input);
 				if (!(amount > 0)) {
-					setFlash('Enter a refund amount greater than zero.', 'error');
+					setFlash(__('Enter a refund amount greater than zero.', 'chronoforge-booking'), 'error');
 					renderApp();
 					return;
 				}
@@ -1045,7 +1052,7 @@
 					await navigator.clipboard.writeText(btn.dataset.link);
 					btn.textContent = 'Copied!';
 				} catch (e) {
-					window.prompt('Copy this private staff portal link:', btn.dataset.link);
+					window.prompt(__('Copy this private staff portal link:', 'chronoforge-booking'), btn.dataset.link);
 				}
 			});
 		});
@@ -1059,8 +1066,8 @@
 
 		root.querySelectorAll('.cf-del-ev-btn').forEach((btn) => {
 			btn.addEventListener('click', () => {
-				if (!window.confirm('Delete this event? Existing tickets are kept in the payments ledger.')) return;
-				run(() => api('/admin/events?id=' + btn.dataset.id, { method: 'DELETE' }), 'Event deleted.');
+				if (!window.confirm(__('Delete this event? Existing tickets are kept in the payments ledger.', 'chronoforge-booking'))) return;
+				run(() => api('/admin/events?id=' + btn.dataset.id, { method: 'DELETE' }), __('Event deleted.', 'chronoforge-booking'));
 			});
 		});
 	}
