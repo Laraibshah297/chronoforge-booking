@@ -1,6 +1,6 @@
 <?php
 /**
- * Native Elementor Widget: ChronoForge Step-by-Step Booking Wizard
+ * Elementor widget: Booking Wizard.
  *
  * @package ChronoForge_Booking
  */
@@ -9,138 +9,75 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class CF_Elementor_Booking_Widget extends \Elementor\Widget_Base {
+use Elementor\Controls_Manager;
+
+class CF_Elementor_Booking_Widget extends CF_Elementor_Widget_Base {
 
 	public function get_name() {
 		return 'chronoforge_booking_wizard';
 	}
 
 	public function get_title() {
-		return 'ChronoForge Booking Wizard';
+		return __( 'Booking Form', 'chronoforge-booking' );
 	}
 
 	public function get_icon() {
 		return 'eicon-calendar';
 	}
 
-	public function get_categories() {
-		return array( 'chronoforge-booking' );
-	}
-
 	public function get_keywords() {
-		return array( 'booking', 'appointment', 'amelia', 'calendly', 'chronoforge', 'schedule' );
+		return array( 'booking', 'appointment', 'calendar', 'schedule', 'chronoforge' );
 	}
 
 	protected function register_controls() {
 		$this->start_controls_section(
 			'section_content',
 			array(
-				'label' => 'Booking Wizard Filters & Layout',
-				'tab'   => \Elementor\Controls_Manager::TAB_CONTENT,
+				'label' => __( 'Booking Form', 'chronoforge-booking' ),
+				'tab'   => Controls_Manager::TAB_CONTENT,
 			)
 		);
-
 		$this->add_control(
 			'title',
 			array(
-				'label'   => 'Wizard Header Title',
-				'type'    => \Elementor\Controls_Manager::TEXT,
-				'default' => 'Schedule Your Appointment',
+				'label'   => __( 'Title', 'chronoforge-booking' ),
+				'type'    => Controls_Manager::TEXT,
+				'default' => __( 'Schedule Your Appointment', 'chronoforge-booking' ),
 			)
 		);
-
-		$this->add_control(
-			'service_id',
-			array(
-				'label'       => 'Pre-Select Service ID (0 = All Services)',
-				'type'        => \Elementor\Controls_Manager::NUMBER,
-				'default'     => 0,
-				'description' => 'Enter a specific Service ID to lock the wizard to one service, or 0 to let the user pick.',
-			)
-		);
-
-		$this->add_control(
-			'category_id',
-			array(
-				'label'   => 'Pre-Select Category ID (0 = All)',
-				'type'    => \Elementor\Controls_Manager::NUMBER,
-				'default' => 0,
-			)
-		);
-
-		$this->add_control(
-			'employee_id',
-			array(
-				'label'   => 'Pre-Select Staff ID (0 = Any Available)',
-				'type'    => \Elementor\Controls_Manager::NUMBER,
-				'default' => 0,
-			)
-		);
-
+		$this->add_record_select( 'service_id', __( 'Service', 'chronoforge-booking' ), 'services', __( 'Customer chooses', 'chronoforge-booking' ), __( 'Pick one to offer only this service.', 'chronoforge-booking' ) );
+		$this->add_record_select( 'category_id', __( 'Show category', 'chronoforge-booking' ), 'categories', __( 'All categories', 'chronoforge-booking' ) );
+		$this->add_record_select( 'employee_id', __( 'Staff member', 'chronoforge-booking' ), 'employees', __( 'Any available', 'chronoforge-booking' ) );
+		$this->add_record_select( 'location_id', __( 'Location', 'chronoforge-booking' ), 'locations', __( 'Any location', 'chronoforge-booking' ) );
 		$this->add_control(
 			'show_sidebar',
 			array(
-				'label'        => 'Show Live Booking Summary Sidebar',
-				'type'         => \Elementor\Controls_Manager::SWITCHER,
-				'label_on'     => 'Yes',
-				'label_off'    => 'No',
+				'label'        => __( 'Show summary sidebar', 'chronoforge-booking' ),
+				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => 'yes',
 			)
 		);
-
 		$this->end_controls_section();
 
-		$this->start_controls_section(
-			'section_style',
+		$this->register_design_controls(
 			array(
-				'label' => 'Brand Tokens & Appearance',
-				'tab'   => \Elementor\Controls_Manager::TAB_STYLE,
+				'sidebar' => true,
+				'cards'   => '.cf-amelia-shell',
 			)
 		);
-
-		$this->add_control(
-			'accent_color',
-			array(
-				'label'   => 'Primary Brand Accent Color',
-				'type'    => \Elementor\Controls_Manager::COLOR,
-				'default' => '#2563eb',
-			)
-		);
-
-		$this->add_control(
-			'surface_color',
-			array(
-				'label'   => 'Card Surface Background',
-				'type'    => \Elementor\Controls_Manager::COLOR,
-				'default' => '#ffffff',
-			)
-		);
-
-		$this->add_control(
-			'border_radius',
-			array(
-				'label'   => 'Corner Border Radius (px)',
-				'type'    => \Elementor\Controls_Manager::TEXT,
-				'default' => '12px',
-			)
-		);
-
-		$this->end_controls_section();
 	}
 
 	protected function render() {
-		$settings = $this->get_settings_for_display();
+		$s = $this->get_settings_for_display();
 		echo CF_Shortcodes::render_booking_wizard( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			array(
-				'title'        => $settings['title'] ?? 'Schedule Your Appointment',
-				'service'      => $settings['service_id'] ?? '0',
-				'category'     => $settings['category_id'] ?? '0',
-				'employee'     => $settings['employee_id'] ?? '0',
-				'show_sidebar' => ( 'yes' === ( $settings['show_sidebar'] ?? 'yes' ) ) ? 'yes' : 'no',
-				'accent'       => $settings['accent_color'] ?? '#2563eb',
-				'surface'      => $settings['surface_color'] ?? '#ffffff',
-				'radius'       => $settings['border_radius'] ?? '12px',
+				'title'        => $s['title'] ?? '',
+				'service'      => self::id_setting( $s, 'service_id' ),
+				'category'     => self::id_setting( $s, 'category_id' ),
+				'employee'     => self::id_setting( $s, 'employee_id' ),
+				'location'     => self::id_setting( $s, 'location_id' ),
+				'show_sidebar' => self::yes( $s, 'show_sidebar' ),
 			)
 		);
 	}

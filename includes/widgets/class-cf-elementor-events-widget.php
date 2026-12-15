@@ -1,6 +1,6 @@
 <?php
 /**
- * Native Elementor Widget: ChronoForge Events & Workshops Calendar
+ * Elementor widget: Events list.
  *
  * @package ChronoForge_Booking
  */
@@ -9,61 +9,53 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class CF_Elementor_Events_Widget extends \Elementor\Widget_Base {
+use Elementor\Controls_Manager;
+
+class CF_Elementor_Events_Widget extends CF_Elementor_Widget_Base {
 
 	public function get_name() {
 		return 'chronoforge_events_calendar';
 	}
 
 	public function get_title() {
-		return 'ChronoForge Events Calendar';
+		return __( 'Events & Classes', 'chronoforge-booking' );
 	}
 
 	public function get_icon() {
 		return 'eicon-post-list';
 	}
 
-	public function get_categories() {
-		return array( 'chronoforge-booking' );
+	public function get_keywords() {
+		return array( 'events', 'classes', 'workshop', 'tickets', 'chronoforge' );
 	}
 
 	protected function register_controls() {
 		$this->start_controls_section(
 			'section_content',
 			array(
-				'label' => 'Events Display',
-				'tab'   => \Elementor\Controls_Manager::TAB_CONTENT,
+				'label' => __( 'Events', 'chronoforge-booking' ),
+				'tab'   => Controls_Manager::TAB_CONTENT,
 			)
 		);
-
 		$this->add_control(
 			'limit',
 			array(
-				'label'   => 'Max Events to Display',
-				'type'    => \Elementor\Controls_Manager::NUMBER,
+				'label'   => __( 'How many events', 'chronoforge-booking' ),
+				'type'    => Controls_Manager::NUMBER,
+				'min'     => 1,
+				'max'     => 50,
 				'default' => 6,
 			)
 		);
-
-		$this->add_control(
-			'accent_color',
-			array(
-				'label'   => 'Brand Accent Color',
-				'type'    => \Elementor\Controls_Manager::COLOR,
-				'default' => '#2563eb',
-			)
-		);
-
 		$this->end_controls_section();
+
+		$this->register_design_controls( array( 'cards' => '.cf-catalog-card' ) );
 	}
 
 	protected function render() {
-		$settings = $this->get_settings_for_display();
+		$s = $this->get_settings_for_display();
 		echo CF_Shortcodes::render_events_calendar( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			array(
-				'limit'  => $settings['limit'] ?? '6',
-				'accent' => $settings['accent_color'] ?? '#2563eb',
-			)
+			array( 'limit' => (string) max( 1, absint( $s['limit'] ?? 6 ) ) )
 		);
 	}
 }

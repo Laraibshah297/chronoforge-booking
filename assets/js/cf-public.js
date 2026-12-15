@@ -315,12 +315,23 @@
 		const preEmployee = parseInt(el.dataset.cfEmployee || '0', 10);
 		const showSidebar = (el.dataset.cfSidebar || 'yes') !== 'no';
 
-		const services = catalog.services || [];
+		const allServices = catalog.services || [];
 		const categories = catalog.categories || [];
-		const employees = catalog.employees || [];
+		const allEmployees = catalog.employees || [];
 		const settings = catalog.settings || {};
 		const gateways = availableGateways(settings);
-		const firstSrv = services.find((s) => Number(s.id) === preService) || services[0] || null;
+		// A preset service or staff member (shortcode, Elementor, "Book with ..." button) locks the choice.
+		const performs = (s, empId) => !(s.employee_ids || []).length || s.employee_ids.map(Number).indexOf(empId) !== -1;
+		let services = allServices;
+		if (preService && allServices.some((s) => Number(s.id) === preService)) {
+			services = allServices.filter((s) => Number(s.id) === preService);
+		}
+		const lockedEmployee = preEmployee && allEmployees.some((e) => Number(e.id) === preEmployee) && services.some((s) => performs(s, preEmployee));
+		if (lockedEmployee) {
+			services = services.filter((s) => performs(s, preEmployee));
+		}
+		const employees = lockedEmployee ? allEmployees.filter((e) => Number(e.id) === preEmployee) : allEmployees;
+		const firstSrv = services[0] || null;
 		const initialTomorrow = getTomorrowDate();
 		const initParts = initialTomorrow.split('-');
 
@@ -598,10 +609,11 @@
 					(s) => !state.activeCategory || Number(s.category_id) === Number(state.activeCategory)
 				);
 
+				const usedCats = categories.filter((c) => services.some((sv) => Number(sv.category_id) === Number(c.id)));
 				stageBodyHtml = `
-					<div class="cf-filter-tabs">
+					<div class="cf-filter-tabs" ${services.length <= 1 || usedCats.length <= 1 ? 'hidden' : ''}>
 						<button type="button" class="cf-tab-btn ${state.activeCategory === 0 ? 'is-active' : ''}" data-cat="0">${esc(__('All Categories', 'chronoforge-booking'))}</button>
-						${categories.map((c) => `
+						${usedCats.map((c) => `
 							<button type="button" class="cf-tab-btn ${Number(state.activeCategory) === Number(c.id) ? 'is-active' : ''}" data-cat="${esc(c.id)}">
 								<span class="cf-cat-dot" style="background:${esc(c.color || '#4f46e5')};"></span>
 								${esc(c.name)}
@@ -623,7 +635,7 @@
 											<h4 class="cf-card-title">${esc(s.name)}</h4>
 											<p class="cf-card-desc">${esc(s.description)}</p>
 											<div class="cf-card-meta">
-												<span class="cf-meta-pill">${ICONS.clock} ${esc(s.duration)} mins</span>
+												<span class="cf-meta-pill">${ICONS.clock} ${esc(sprintf(__('%d mins', 'chronoforge-booking'), Number(s.duration)))}</span>
 												${Number(s.buffer_after) > 0 ? `<span class="cf-meta-pill">+${esc(s.buffer_after)}m prep buffer</span>` : ''}
 												${Number(s.max_capacity) > 1 ? `<span class="cf-meta-pill">${ICONS.users} Up to ${esc(s.max_capacity)} guests</span>` : ''}
 												${depPill}
@@ -639,9 +651,9 @@
 						}).join('')}
 					</div>
 
-					<div class="cf-section-label">${ICONS.user} Choose Your Specialist</div>
+					<div class="cf-section-label">${ICONS.user} ${esc(lockedEmployee ? __('Your Specialist', 'chronoforge-booking') : __('Choose Your Specialist', 'chronoforge-booking'))}</div>
 					<div class="cf-staff-cards-grid">
-						<div class="cf-staff-card ${state.employeeId === 0 ? 'is-selected' : ''}" data-pick-emp="0">
+						${lockedEmployee ? '' : `<div class="cf-staff-card ${state.employeeId === 0 ? 'is-selected' : ''}" data-pick-emp="0">
 							<div class="cf-avatar" style="background:linear-gradient(135deg,#4f46e5,#0ea5e9);">
 								${ICONS.sparkles}
 							</div>
@@ -649,7 +661,7 @@
 								<div class="cf-staff-card-name">${esc(__('Any Available', 'chronoforge-booking'))}</div>
 								<div class="cf-staff-card-role">${esc(__('Earliest Open Slot', 'chronoforge-booking'))}</div>
 							</div>
-						</div>
+						</div>`}
 						${employeesForService(srv).map((e, idx) => {
 							const isSel = Number(state.employeeId) === Number(e.id);
 							const bg = e.badge_color || AVATAR_COLORS[idx % AVATAR_COLORS.length];
@@ -1603,6 +1615,7 @@
 		const employees = catalog.employees || [];
 		let activeCat = parseInt(el.dataset.cfCategory || '0', 10);
 		let searchQuery = '';
+		const showSearch = (el.dataset.cfSearch || 'yes') !== 'no';
 
 		function render() {
 			const filtered = services.filter((s) => {
@@ -1613,9 +1626,9 @@
 
 			el.innerHTML = `
 				<div>
-					<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px;">
+					${showSearch ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px;">
 						<div class="cf-filter-tabs" style="margin-bottom:0;">
-							<button type="button" class="cf-tab-btn ${activeCat === 0 ? 'is-active' : ''}" data-cat="0">All Services (${services.length})</button>
+							<button type="button" class="cf-tab-btn ${activeCat === 0 ? 'is-active' : ''}" data-cat="0">${esc(sprintf(__('All Services (%d)', 'chronoforge-booking'), services.length))}</button>
 							${categories.map((c) => `
 								<button type="button" class="cf-tab-btn ${activeCat === Number(c.id) ? 'is-active' : ''}" data-cat="${esc(c.id)}">
 									<span class="cf-cat-dot" style="background:${esc(c.color || '#4f46e5')};"></span>
@@ -1623,8 +1636,8 @@
 								</button>
 							`).join('')}
 						</div>
-						<input type="search" class="cf-input" id="cf-catalog-search" value="${esc(searchQuery)}" placeholder="${esc(__('Search services or treatments...', 'chronoforge-booking'))}" style="max-width:260px;" />
-					</div>
+						<input type="search" class="cf-input" id="cf-catalog-search" value="${esc(searchQuery)}" placeholder="${esc(__('Search services or treatments...', 'chronoforge-booking'))}" aria-label="${esc(__('Search services', 'chronoforge-booking'))}" style="max-width:260px;" />
+					</div>` : ''}
 					<div class="cf-catalog-grid">
 						${filtered.map((s) => {
 							const catObj = categories.find((c) => Number(c.id) === Number(s.category_id));
@@ -1639,7 +1652,7 @@
 										<h3 class="cf-card-title" style="font-size:17px;margin-bottom:6px;">${esc(s.name)}</h3>
 										<p class="cf-card-desc">${esc(s.description)}</p>
 										<div class="cf-card-meta">
-											<span class="cf-meta-pill">${ICONS.clock} ${esc(s.duration)} mins</span>
+											<span class="cf-meta-pill">${ICONS.clock} ${esc(sprintf(__('%d mins', 'chronoforge-booking'), Number(s.duration)))}</span>
 											${s.deposit_type !== 'none' ? `<span class="cf-meta-pill is-deposit">${esc(__('Deposit Option', 'chronoforge-booking'))}</span>` : ''}
 										</div>
 									</div>
@@ -1649,7 +1662,7 @@
 												<span class="cf-avatar" style="background:${esc(e.badge_color || AVATAR_COLORS[i])};">${esc(initials(e.first_name, e.last_name))}</span>
 											`).join('')}
 										</div>
-										<button type="button" class="cf-btn cf-btn-primary" data-book-srv="${esc(s.id)}" style="padding:9px 16px;">Schedule ${ICONS.arrowRight}</button>
+										<button type="button" class="cf-btn cf-btn-primary" data-book-srv="${esc(s.id)}" style="padding:9px 16px;">${esc(__('Schedule', 'chronoforge-booking'))} ${ICONS.arrowRight}</button>
 									</div>
 								</div>
 							`;
@@ -2273,12 +2286,120 @@
 		render();
 	}
 
+	// =========================================================================
+	// BOOK NOW POPUP
+	// =========================================================================
+	let modal = null;
+	let modalOpener = null;
+
+	function closeBookingPopup() {
+		if (!modal) return;
+		modal.hidden = true;
+		modal.querySelector('.cf-modal-body').innerHTML = '';
+		document.body.classList.remove('cf-modal-open');
+		if (modalOpener && modalOpener.focus) modalOpener.focus();
+		modalOpener = null;
+	}
+
+	function openBookingPopup(opener) {
+		if (!modal) {
+			modal = document.createElement('div');
+			modal.className = 'cf-modal';
+			modal.hidden = true;
+			modal.innerHTML = `
+				<div class="cf-modal-dialog" role="dialog" aria-modal="true" aria-label="${esc(__('Book an appointment', 'chronoforge-booking'))}" tabindex="-1">
+					<button type="button" class="cf-modal-close" aria-label="${esc(__('Close', 'chronoforge-booking'))}">&times;</button>
+					<div class="cf-modal-body"></div>
+				</div>`;
+			document.body.appendChild(modal);
+			modal.addEventListener('click', (e) => {
+				if (e.target === modal || e.target.closest('.cf-modal-close')) closeBookingPopup();
+			});
+			document.addEventListener('keydown', (e) => {
+				if (e.key === 'Escape' && modal && !modal.hidden) closeBookingPopup();
+			});
+		}
+		const data = (opener && opener.dataset) || {};
+		const mount = document.createElement('div');
+		mount.className = 'cf-root cf-wizard-mount';
+		['cfService', 'cfCategory', 'cfEmployee', 'cfLocation', 'cfTitle'].forEach((k) => {
+			if (data[k]) mount.dataset[k] = data[k];
+		});
+		mount.dataset.cfSidebar = 'yes';
+		// Carry the opener's colours (shortcode or Elementor) into the popup.
+		const themed = opener && opener.closest ? opener.closest('.cf-root') : null;
+		if (themed) {
+			const cs = window.getComputedStyle(themed);
+			['--cf-accent-brand', '--cf-bg-surface', '--cf-text-primary', '--cf-radius'].forEach((v) => {
+				const val = cs.getPropertyValue(v).trim();
+				if (val) mount.style.setProperty(v, val);
+			});
+		}
+		const body = modal.querySelector('.cf-modal-body');
+		body.innerHTML = '';
+		body.appendChild(mount);
+		modalOpener = opener || null;
+		modal.hidden = false;
+		document.body.classList.add('cf-modal-open');
+		modal.querySelector('.cf-modal-dialog').focus();
+		mountBookingWizard(mount);
+	}
+
+	document.addEventListener('click', (e) => {
+		const btn = e.target.closest ? e.target.closest('[data-cf-popup]') : null;
+		if (!btn) return;
+		e.preventDefault();
+		openBookingPopup(btn);
+	});
+
+	const MOUNTS = [
+		['.cf-wizard-mount', mountBookingWizard],
+		['.cf-catalog-mount', mountServiceCatalog],
+		['.cf-events-mount', mountEventsCalendar],
+		['.cf-portal-mount', mountCustomerPortal],
+		['.cf-staff-mount', mountStaffPortal],
+	];
+
+	function mountAll(scope) {
+		const root = scope && scope.querySelectorAll ? scope : document;
+		MOUNTS.forEach(([sel, fn]) => {
+			const found = Array.from(root.querySelectorAll(sel));
+			if (root.matches && root.matches(sel)) found.unshift(root);
+			found.forEach((el) => {
+				if (el.dataset.cfMounted) return;
+				el.dataset.cfMounted = '1';
+				fn(el);
+			});
+		});
+	}
+
 	function initAllMounts() {
-		document.querySelectorAll('.cf-wizard-mount').forEach(mountBookingWizard);
-		document.querySelectorAll('.cf-catalog-mount').forEach(mountServiceCatalog);
-		document.querySelectorAll('.cf-events-mount').forEach(mountEventsCalendar);
-		document.querySelectorAll('.cf-portal-mount').forEach(mountCustomerPortal);
-		document.querySelectorAll('.cf-staff-mount').forEach(mountStaffPortal);
+		mountAll(document);
+		// Back from Stripe/PayPal on a page whose only booking entry point is a popup button.
+		if (/[?&]cf_payment_result=/.test(window.location.search)
+			&& !document.querySelector('.cf-wizard-mount, .cf-catalog-mount')
+			&& document.querySelector('[data-cf-popup]')) {
+			const ref = new URLSearchParams(window.location.search).get('cf_booking');
+			const pending = ref ? readPending()[ref] : null;
+			if ((pending && pending.type === 'appointment') || (!pending && !document.querySelector('.cf-events-mount'))) {
+				openBookingPopup(null);
+			}
+		}
+	}
+
+	window.ChronoForge = { mount: mountAll, openBooking: openBookingPopup };
+
+	// Elementor: mount widgets that the editor or a popup inserts after page load.
+	function hookElementor() {
+		if (!window.elementorFrontend || !window.elementorFrontend.hooks) return;
+		window.elementorFrontend.hooks.addAction('frontend/element_ready/global', ($scope) => {
+			mountAll($scope && $scope[0] ? $scope[0] : document);
+		});
+	}
+	if (window.elementorFrontend && window.elementorFrontend.hooks) {
+		hookElementor();
+	} else if (window.jQuery) {
+		window.jQuery(window).on('elementor/frontend/init', hookElementor);
 	}
 
 	if (document.readyState === 'loading') {

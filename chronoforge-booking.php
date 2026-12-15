@@ -122,6 +122,10 @@ final class ChronoForge_Booking {
 			array(),
 			CHRONOFORGE_VERSION
 		);
+		$cf_accent = sanitize_hex_color( CF_DB::get_settings()['accent_color'] ?? '' );
+		if ( $cf_accent ) {
+			wp_add_inline_style( 'chronoforge-public', '.cf-root{--cf-accent-brand:' . $cf_accent . ';}' );
+		}
 
 		wp_register_script(
 			'chronoforge-public',
